@@ -1,57 +1,63 @@
-# سكني (SAKANY)
+# SAKANY (سكني)
 
-تطبيق سكن بالعربي (RTL) لتصفّح الشقق وحجز خدمات الصيانة، مع محادثة مع مقدّم الخدمة وتقييم الخدمة بعد تنفيذها.
+SAKANY is an Arabic-first (RTL) Flutter app for housing: browse apartments, book home services such as plumbing, electrical work and carpentry, chat with the service provider, and rate the service once it is done.
 
-التطبيق مبني بـFlutter وMaterial 3، وواجهته كلها عربية بخط Cairo، والتنقل عبر go_router.
+The app is built with Flutter and Material 3. The interface is fully Arabic with the Cairo typeface, and navigation runs on go_router.
 
-## إيه اللي جواه
+## What's inside
 
-| الشاشة | الوظيفة |
+| Screen | What it does |
 | --- | --- |
-| سبلاكش / تسجيل دخول / حساب جديد / نسيت كلمة السر | الدخول وإنشاء الحساب |
-| الرئيسية | أقسام الخدمات (سباكة، كهرباء، نجارة) وشقق مقترحة |
-| الشقق | قائمة الشقق مع البحث والفلترة |
-| تفاصيل الشقة | صور، السعر، المواصفات، وزر الحجز |
-| حجز خدمة | اختيار نوع الخدمة والموعد وتأكيد الطلب |
-| صفحات السباكة والكهرباء والنجارة | تفاصيل كل خدمة وقائمة مقدّمي الخدمة |
-| الملف الشخصي لمقدّم الخدمة | بياناته وتقييماته وأعماله |
-| المحادثات وشاشة الشات | التواصل مع مقدّم الخدمة |
-| طلباتي | متابعة حالة الطلبات |
-| تقييم الخدمة | تقييم الخدمة بعد التنفيذ |
+| Splash, login, sign up, forgot password | Sign in and account creation |
+| Home | Service categories (plumbing, electrical, carpentry) and featured apartments |
+| Apartments | Apartment list with search and filters |
+| Apartment details | Photos, price, specs and a booking button |
+| Book service | Pick the service and the time, then confirm the request |
+| Plumbing, electrical and carpentry screens | Service details and the list of providers |
+| Provider profile | Provider details, ratings and past work |
+| Messages and chat | Talking to the service provider |
+| My requests | Track the status of requests |
+| Service rating | Rate the service after it is done |
 
-## التقنيات
+## Stack
 
-- Flutter (Material 3) مع `useMaterial3: true`
-- go_router 17.0.0 للتنقل
-- google_fonts 8.2.1 (خط Cairo)
-- flutter_localizations (عربي/إنجليزي، الافتراضي عربي)
-- flutter_launcher_icons وflutter_native_splash لأيقونة التطبيق وشاشة البداية
+- Flutter with Material 3 (`useMaterial3: true`)
+- go_router 17.0.0 for navigation
+- google_fonts 8.2.1 (Cairo)
+- flutter_localizations (Arabic and English, Arabic by default)
+- flutter_launcher_icons and flutter_native_splash for the app icon and splash screen
 
-## التشغيل
+## Getting started
 
-محتاج Flutter SDK فيه Dart 3.14 أو أحدث.
+You need a Flutter SDK with Dart 3.14 or newer.
 
 ```bash
 flutter pub get
 flutter run
 ```
 
-## هيكل المشروع
+Run the widget tests with:
+
+```bash
+flutter test
+```
+
+## Project structure
 
 ```
 lib/
-  main.dart              نقطة البداية وإعداد الثيم واللغة
+  main.dart              entry point, theme and locale setup
   core/
-    router.dart          مسارات go_router
-    theme/               الألوان، المسافات، الثيم
-    widgets/             عناصر مشتركة (الأزرار، الكروت، شريط التنقل...)
-  features/              شاشات التطبيق مقسّمة حسب الميزة
-  shared/                عناصر مشتركة بين أكتر من شاشة
+    router.dart          go_router routes
+    theme/               colors, spacing, theme
+    widgets/             shared widgets (buttons, cards, bottom nav and so on)
+  features/              app screens grouped by feature
+  shared/                pieces shared between screens
 assets/
-  images/                صور الشقق ومقدّمي الخدمة
+  images/                apartment and provider images
 ```
 
-## ملاحظات
+## Notes
 
-- لسه مفيش backend: بيانات الشقق ومقدّمي الخدمة تجريبية وجوّه الشاشات نفسها.
-- `android/local.properties` وملفات IDE مش مرفوعة، وبتتولد تلقائيًا عند أول تشغيل محلي.
+- There is no backend yet. Apartment and provider data is sample data that lives inside the screens.
+- `android/local.properties` and IDE files are not committed. They are generated on the first local run.
