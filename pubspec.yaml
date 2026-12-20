@@ -1,5 +1,5 @@
-name: SAKANY
-description: "A new Flutter project."
+name: sakany
+description: "Sakany: apartment listings and home service booking app."
 publish_to: 'none'
 
 version: 1.0.0+1
