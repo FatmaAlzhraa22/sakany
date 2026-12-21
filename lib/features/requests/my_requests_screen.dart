@@ -10,7 +10,7 @@ import '../../core/widgets/helper_avatar.dart';
 import '../../core/widgets/primary_button.dart';
 import '../../core/widgets/status_pill.dart';
 import '../../data/app_repositories.dart';
-import '../../data/models/booking.dart';
+import '../../data/models/request_model.dart';
 import '../delivery/delivery_list_screen.dart';
 
 enum _StepState { done, upcoming, waiting }
@@ -27,13 +27,13 @@ class MyRequestsScreen extends StatefulWidget {
 class _MyRequestsScreenState extends State<MyRequestsScreen> {
   static const _filters = ['الكل', 'قيد الانتظار', 'مقبول', 'مكتمل'];
 
-  late final Stream<List<Booking>> _bookings = AppRepositories
+  late final Stream<List<RequestModel>> _bookings = AppRepositories
       .instance.bookings
       .watchMyBookings(AppRepositories.instance.currentUser.id);
 
   int _filter = 0;
 
-  List<Booking> _visible(List<Booking> bookings) {
+  List<RequestModel> _visible(List<RequestModel> bookings) {
     final status = switch (_filter) {
       1 => BookingStatus.pending,
       2 => BookingStatus.accepted,
@@ -64,7 +64,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
           ],
         ),
         Expanded(
-          child: StreamBuilder<List<Booking>>(
+          child: StreamBuilder<List<RequestModel>>(
             stream: _bookings,
             builder: (context, snapshot) {
               if (snapshot.hasError) {
@@ -260,7 +260,7 @@ class _FilterTabs extends StatelessWidget {
 class _RequestCard extends StatelessWidget {
   const _RequestCard({required this.booking});
 
-  final Booking booking;
+  final RequestModel booking;
 
   static const _months = [
     'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',

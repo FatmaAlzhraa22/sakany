@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-import '../models/review.dart';
+import '../models/review_model.dart';
 import '../models/service_category.dart';
 import '../models/technician.dart';
 
@@ -23,9 +23,9 @@ abstract class TechnicianRepository {
   /// الفني بيعدّل بروفايله (نبذة، خدمات، سعر، صورة، مواعيد).
   Future<void> updateProfile(Technician technician);
 
-  Stream<List<Review>> watchReviews(String technicianId);
+  Stream<List<ReviewModel>> watchReviews(String technicianId);
 
-  Future<void> addReview(Review review);
+  Future<void> addReview(ReviewModel review);
 
   Stream<List<ServiceCategory>> watchCategories();
 }
@@ -105,17 +105,17 @@ class FirestoreTechnicianRepository implements TechnicianRepository {
   }
 
   @override
-  Stream<List<Review>> watchReviews(String technicianId) {
+  Stream<List<ReviewModel>> watchReviews(String technicianId) {
     return _reviews
         .where('technicianId', isEqualTo: technicianId)
         .orderBy('createdAt', descending: true)
         .limit(50)
         .snapshots()
-        .map((snapshot) => snapshot.docs.map(Review.fromFirestore).toList());
+        .map((snapshot) => snapshot.docs.map(ReviewModel.fromFirestore).toList());
   }
 
   @override
-  Future<void> addReview(Review review) async {
+  Future<void> addReview(ReviewModel review) async {
     await _reviews.add(review.toFirestore());
   }
 

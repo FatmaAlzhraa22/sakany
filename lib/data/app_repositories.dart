@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import 'mock/mock_data.dart';
 import 'mock/mock_repositories.dart';
-import 'models/app_user.dart';
+import 'models/user_model.dart';
 import 'repositories/booking_repository.dart';
 import 'repositories/delivery_repository.dart';
 import 'repositories/technician_repository.dart';
@@ -36,7 +36,7 @@ class AppRepositories {
   });
 
   final BackendMode mode;
-  final AppUser currentUser;
+  final UserModel currentUser;
   final UserRepository users;
   final TechnicianRepository technicians;
   final BookingRepository bookings;
@@ -82,7 +82,7 @@ class AppRepositories {
       final users = FirestoreUserRepository();
       var profile = await users.getUser(authUser.uid);
       if (profile == null) {
-        profile = AppUser(
+        profile = UserModel(
           id: authUser.uid,
           name: authUser.displayName ?? 'مستخدم سكني',
           email: authUser.email ?? '',

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/app_repositories.dart';
-import '../data/models/review.dart';
+import '../data/models/review_model.dart';
 import '../data/models/technician.dart';
 import 'provider/provider_profile_edit_screen.dart';
 import '../shared/help_common.dart';
@@ -16,7 +16,7 @@ class ProviderProfileScreen extends StatelessWidget {
 
   /// لو null بياخد الصور من technician.gallery
   final List<String?>? gallery;
-  final List<Review>? reviews;
+  final List<ReviewModel>? reviews;
 
   const ProviderProfileScreen({
     super.key,
@@ -213,7 +213,7 @@ class ProviderProfileScreen extends StatelessWidget {
             trailing: Text('${h.reviewsCount} تقييم', style: const TextStyle(fontSize: 12, color: Colors.black54)),
             reviews != null
                 ? _reviewsList(reviews!)
-                : StreamBuilder<List<Review>>(
+                : StreamBuilder<List<ReviewModel>>(
                     stream: AppRepositories.instance.technicians.watchReviews(h.id),
                     builder: (context, snapshot) {
                       if (snapshot.hasError) {
@@ -276,7 +276,7 @@ class ProviderProfileScreen extends StatelessWidget {
     );
   }
 
-  Widget _reviewsList(List<Review> items) => Column(children: [
+  Widget _reviewsList(List<ReviewModel> items) => Column(children: [
         for (final r in items)
           Container(
             width: double.infinity,

@@ -19,8 +19,8 @@ enum UserRole {
 
 /// مستخدم التطبيق (صاحب الشقة أو الفني).
 /// مستند users/{id} في Firestore.
-class AppUser {
-  const AppUser({
+class UserModel {
+  const UserModel({
     required this.id,
     required this.name,
     this.email = '',
@@ -46,13 +46,13 @@ class AppUser {
 
   bool get isTechnician => role == UserRole.technician && technicianId != null;
 
-  factory AppUser.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
+  factory UserModel.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
     final data = doc.data() ?? const <String, dynamic>{};
-    return AppUser.fromMap(data, id: doc.id);
+    return UserModel.fromMap(data, id: doc.id);
   }
 
-  factory AppUser.fromMap(Map<String, dynamic> data, {String id = ''}) {
-    return AppUser(
+  factory UserModel.fromMap(Map<String, dynamic> data, {String id = ''}) {
+    return UserModel(
       id: id.isEmpty ? stringFrom(data['id']) : id,
       name: stringFrom(data['name'], fallback: 'مستخدم سكني'),
       email: stringFrom(data['email']),
@@ -84,7 +84,7 @@ class AppUser {
     };
   }
 
-  AppUser copyWith({
+  UserModel copyWith({
     String? name,
     String? email,
     String? phone,
@@ -93,7 +93,7 @@ class AppUser {
     String? photoUrl,
     String? address,
   }) {
-    return AppUser(
+    return UserModel(
       id: id,
       name: name ?? this.name,
       email: email ?? this.email,

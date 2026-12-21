@@ -3,8 +3,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'firestore_utils.dart';
 
 /// تقييم فني بعد تنفيذ خدمة. مستند reviews/{id} في Firestore.
-class Review {
-  const Review({
+class ReviewModel {
+  const ReviewModel({
     required this.id,
     required this.technicianId,
     this.bookingId,
@@ -37,12 +37,12 @@ class Review {
     return 'قبل ${(days / 365).floor()} سنة';
   }
 
-  factory Review.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
-    return Review.fromMap(doc.data() ?? const <String, dynamic>{}, id: doc.id);
+  factory ReviewModel.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
+    return ReviewModel.fromMap(doc.data() ?? const <String, dynamic>{}, id: doc.id);
   }
 
-  factory Review.fromMap(Map<String, dynamic> data, {String id = ''}) {
-    return Review(
+  factory ReviewModel.fromMap(Map<String, dynamic> data, {String id = ''}) {
+    return ReviewModel(
       id: id.isEmpty ? stringFrom(data['id']) : id,
       technicianId: stringFrom(data['technicianId']),
       bookingId: stringFrom(data['bookingId']).isEmpty
@@ -69,7 +69,7 @@ class Review {
     };
   }
 
-  Review copyWith({
+  ReviewModel copyWith({
     String? bookingId,
     String? userId,
     String? userName,
@@ -77,7 +77,7 @@ class Review {
     String? comment,
     DateTime? createdAt,
   }) {
-    return Review(
+    return ReviewModel(
       id: id,
       technicianId: technicianId,
       bookingId: bookingId ?? this.bookingId,

@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "175211214252",
+    "project_id": "sakany-6c07e",
+    "storage_bucket": "sakany-6c07e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:175211214252:android:881bfbd245b389c7927609",
+        "android_client_info": {
+          "package_name": "com.example.untitled"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDkVikU7ojEplqeKoj45fAZjQMPruTAOUg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:175211214252:android:61a06b93ce8f74f4927609",
+        "android_client_info": {
+          "package_name": "com.sakany.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDkVikU7ojEplqeKoj45fAZjQMPruTAOUg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

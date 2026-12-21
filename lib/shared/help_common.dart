@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/app_repositories.dart';
-import '../data/models/booking.dart';
+import '../data/models/request_model.dart';
 import '../data/models/technician.dart';
 
 const kGreen = Color(0xFF1F5A40);
@@ -284,7 +284,7 @@ class _RequestSheetState extends State<RequestSheet> {
     setState(() => sending = true);
     try {
       await repositories.bookings.createBooking(
-        Booking(
+        RequestModel(
           id: '',
           userId: user.id,
           userName: user.name,

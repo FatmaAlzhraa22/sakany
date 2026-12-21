@@ -2,6 +2,27 @@
 
 آخر تحديث: ديسمبر 2026
 
+## 0. المشروع الحالي (بتاع الفريق) — اقرأي ده الأول
+
+مشروع Firebase بتاع الفريق موجود بالفعل ومربوط بالريبو:
+
+| البند | القيمة |
+|---|---|
+| اسم المشروع | `sakany` |
+| **project ID** | **`sakany-6c07e`** |
+| project number | `175211214252` |
+| تطبيق Android | `com.sakany.app` — appId `1:175211214252:android:61a06b93ce8f74f4927609` |
+| تطبيق iOS | `com.sakany.app` — appId `1:175211214252:ios:5773b6bccbc42708927609` |
+
+الملفات الموجودة في الريبو:
+- `android/app/google-services.json` (Android)
+- `lib/firebase_options.dart` (كل المنصات، بيتولّد بـ`flutterfire configure`)
+- `firebase.json` (إعداد flutterfire)
+- `firestore.rules` + `firestore.indexes.json` (الأمان والفهارس — لازم تترفع للمشروع، شوفي 4.7)
+- `GoogleService-Info.plist` لسه مش في الريبو: اتنزّليه من Project settings → Your apps → تطبيق iOS، وحطيه في `ios/Runner/`.
+
+> مشروع تاني باسم `sakany-51e90` اتعمل بالغلط على نفس الحساب ومش مستخدم في التطبيق. الأفضل مسحه من الـConsole (Project settings → General → Delete project) — المسح مش رجعي.
+
 الملف ده بيشرح:
 1. البنية الجديدة لطبقة البيانات في التطبيق.
 2. شكل البيانات (Schema) في Firestore بالتفصيل.
@@ -13,15 +34,19 @@
 
 ## 1. الوضع الحالي: التطبيق شغال ببيانات محلية
 
-التطبيق **مش محتاج Firebase عشان يفتح**. `lib/main.dart` بينادي:
+`lib/main.dart` بيعمل خطوتين:
 
 ```dart
+await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 await AppRepositories.init();
 ```
 
-و`AppRepositories.init()` بتحاول:
-1. `Firebase.initializeApp()` — لو `google-services.json` / `GoogleService-Info.plist` موجودين وفيه مستخدم مسجّل في Firebase Auth → **Firestore**.
-2. لو أي خطوة فشلت (مفيش ملفات Firebase، مفيش مشروع، مفيش تسجيل دخول) → **بيانات محلية (mock)** والتطبيق بيكمل عادي، ورسالة توضيحية بتطلع في الـdebug console.
+- الأولى بتربط مشروع الفريق (`sakany-6c07e`) باستخدام `lib/firebase_options.dart` — يعني Firebase شغال حتى قبل ما ملفات `google-services` تتظبط.
+- التانية `AppRepositories.init()` بتختار مصدر البيانات:
+  1. فيه مستخدم مسجّل في Firebase Auth → **Firestore**.
+  2. مفيش مستخدم مسجّل (شاشات الأوث لسه مش مربوطة) أو Firebase فشل → **بيانات محلية (mock)** والتطبيق بيكمل عادي، ورسالة توضيحية بتطلع في الـdebug console.
+
+وفي الحالتين الشاشات شغالة: نفس الـinterfaces، والـcubits (flutter_bloc) بتلف حوالين نفس الـrepositories.
 
 كل الشاشات بتتعامل مع **واجهات (abstract)** مش مع Firestore مباشرة:
 
@@ -31,6 +56,21 @@ await AppRepositories.init();
 | `BookingRepository` | `lib/data/repositories/booking_repository.dart` | `FirestoreBookingRepository` | `MockBookingRepository` |
 | `DeliveryRepository` | `lib/data/repositories/delivery_repository.dart` | `FirestoreDeliveryRepository` | `MockDeliveryRepository` |
 | `UserRepository` | `lib/data/repositories/user_repository.dart` | `FirestoreUserRepository` | `MockUserRepository` |
+
+### طبقة الـcubits (شغل أميرة)
+
+الـcubits في `lib/logic/cubits/` بتلف حوالين نفس الـrepositories، مش بتبني طبقة بيانات تانية:
+
+| Cubit | بيعتمد على |
+|---|---|
+| `UserCubit` | `UserRepository` |
+| `RequestCubit` | `BookingRepository` (الحجوزات = `RequestModel`) |
+| `ReviewCubit` | `TechnicianRepository` |
+| `ApartmentCubit` | `ApartmentRepository` (شقق — شغل أميرة، مستقل) |
+| `MessageCubit` | `MessageRepository` (رسائل — شغل أميرة، مستقل) |
+
+أسماء الموديلات موحّدة: `RequestModel` (الحجز)، `UserModel` (المستخدم)، `ReviewModel` (التقييم) —
+دول نفس الكلاسات اللي الشاشات بتستخدمها، مش نسخة تانية.
 
 يعني عشان تربطي Firebase: مش بتلمسي أي شاشة — بس بتضيفي ملفات الإعداد، والتبديل بيحصل لوحده.
 
@@ -201,7 +241,10 @@ lib/data/
 
 ---
 
-## 4. خطوات إنشاء مشروع Firebase (من الأول)
+## 4. خطوات إنشاء مشروع Firebase (مرجع)
+
+> **مش محتاجة تعملي ده تاني** — المشروع موجود (`sakany-6c07e`) وملفاته في الريبو.
+> القسم ده مرجع لو احتجتوا تعيدوا الإنشاء من الأول، أو تعملوا مشروع تاني (نسخة تجريبية مثلًا).
 
 > لازم حساب Google. الخطوات دي مرة واحدة بس، والنتيجة ملفات وإعدادات في الريبو.
 
@@ -240,7 +283,7 @@ lib/data/
 2. **Sign-in method → Email/Password → Enable**.
 3. (اختياري) Google sign-in لو هتضيفي زر "الدخول بجوجل".
 
-### 4.6 `flutterfire configure` (الطريقة الأسهل لكل ده)
+### 4.6 `flutterfire configure` (اتعمل بالفعل — مرجع)
 
 بدل الخطوات اليدوية فوق، تقدري تعمليها بأمر واحد:
 

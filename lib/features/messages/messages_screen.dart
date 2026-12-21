@@ -8,7 +8,7 @@ import '../../core/widgets/app_top_bar.dart';
 import '../../core/widgets/helper_avatar.dart';
 import '../../core/widgets/search_field.dart';
 import '../../data/app_repositories.dart';
-import '../../data/models/booking.dart';
+import '../../data/models/request_model.dart';
 
 /// محادثة مع فني، مبنية من آخر حجز بين المستخدم والفني.
 ///
@@ -30,7 +30,7 @@ class _Conversation {
   final String time;
   final String? avatar;
 
-  factory _Conversation.fromBooking(Booking booking) {
+  factory _Conversation.fromBooking(RequestModel booking) {
     final date = booking.updatedAt ?? booking.createdAt;
     return _Conversation(
       name: booking.technicianName,
@@ -73,15 +73,15 @@ class MessagesScreen extends StatefulWidget {
 }
 
 class _MessagesScreenState extends State<MessagesScreen> {
-  late final Stream<List<Booking>> _bookings = AppRepositories
+  late final Stream<List<RequestModel>> _bookings = AppRepositories
       .instance.bookings
       .watchMyBookings(AppRepositories.instance.currentUser.id);
 
   String _query = '';
 
   /// محادثة واحدة لكل فني، بآخر حجز بينهم.
-  List<_Conversation> _conversations(List<Booking> bookings) {
-    final latest = <String, Booking>{};
+  List<_Conversation> _conversations(List<RequestModel> bookings) {
+    final latest = <String, RequestModel>{};
     for (final booking in bookings) {
       final current = latest[booking.technicianId];
       final bookingDate = booking.updatedAt ?? booking.createdAt ?? DateTime(2000);
@@ -103,7 +103,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
       children: [
         const AppTopBar(title: 'الرسائل', showBack: false),
         Expanded(
-          child: StreamBuilder<List<Booking>>(
+          child: StreamBuilder<List<RequestModel>>(
             stream: _bookings,
             builder: (context, snapshot) {
               final loading = !snapshot.hasData;

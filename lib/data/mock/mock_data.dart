@@ -1,7 +1,7 @@
-import '../models/app_user.dart';
-import '../models/booking.dart';
+import '../models/user_model.dart';
+import '../models/request_model.dart';
 import '../models/delivery_request.dart';
-import '../models/review.dart';
+import '../models/review_model.dart';
 import '../models/service_category.dart';
 import '../models/technician.dart';
 
@@ -15,7 +15,7 @@ class MockData {
 
   /// مستخدم الجلسة الوهمية. مربوط ببروفايل الفني tech_tarek عشان
   /// شاشة "تعديل بروفايل الفني" تكون قابلة للتجربة قبل الربط.
-  static final AppUser currentUser = AppUser(
+  static final UserModel currentUser = UserModel(
     id: 'user_demo',
     name: 'طارق منصور',
     email: 'tarek@example.com',
@@ -253,8 +253,8 @@ class MockData {
     ),
   ];
 
-  static final List<Review> reviews = <Review>[
-    Review(
+  static final List<ReviewModel> reviews = <ReviewModel>[
+    ReviewModel(
       id: 'rev_1',
       technicianId: 'tech_tarek',
       userId: 'user_sara',
@@ -263,7 +263,7 @@ class MockData {
       comment: 'وصل في الموعد تماماً وأصلح تسريب المطبخ بسرعة ونظافة. أنصح بالتعامل معه.',
       createdAt: DateTime(2026, 12, 19),
     ),
-    Review(
+    ReviewModel(
       id: 'rev_2',
       technicianId: 'tech_tarek',
       userId: 'user_mohamed',
@@ -272,7 +272,7 @@ class MockData {
       comment: 'عمل متقن في تركيب السخان وشرح واضح للتفاصيل والمقابل متفق عليه مسبقاً.',
       createdAt: DateTime(2026, 12, 14),
     ),
-    Review(
+    ReviewModel(
       id: 'rev_3',
       technicianId: 'tech_zaid',
       userId: 'user_huda',
@@ -281,7 +281,7 @@ class MockData {
       comment: 'راجع القواطع كلها وقالي المشكلة بصراحة من غير أي زيادة.',
       createdAt: DateTime(2026, 12, 11),
     ),
-    Review(
+    ReviewModel(
       id: 'rev_4',
       technicianId: 'tech_omar',
       userId: 'user_ali',
@@ -292,8 +292,8 @@ class MockData {
     ),
   ];
 
-  static final List<Booking> bookings = <Booking>[
-    Booking(
+  static final List<RequestModel> bookings = <RequestModel>[
+    RequestModel(
       id: 'bk_1001',
       userId: 'user_demo',
       userName: 'طارق منصور',
@@ -312,7 +312,7 @@ class MockData {
       createdAt: DateTime(2026, 12, 21, 20, 10),
       updatedAt: DateTime(2026, 12, 21, 20, 40),
     ),
-    Booking(
+    RequestModel(
       id: 'bk_1002',
       userId: 'user_demo',
       userName: 'طارق منصور',
@@ -331,7 +331,7 @@ class MockData {
       createdAt: DateTime(2026, 12, 21, 18, 5),
       updatedAt: DateTime(2026, 12, 21, 18, 5),
     ),
-    Booking(
+    RequestModel(
       id: 'bk_1003',
       userId: 'user_demo',
       userName: 'طارق منصور',

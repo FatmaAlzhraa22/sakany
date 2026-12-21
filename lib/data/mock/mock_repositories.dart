@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import '../models/app_user.dart';
-import '../models/booking.dart';
+import '../models/user_model.dart';
+import '../models/request_model.dart';
 import '../models/delivery_request.dart';
-import '../models/review.dart';
+import '../models/review_model.dart';
 import '../models/service_category.dart';
 import '../models/technician.dart';
 import '../repositories/booking_repository.dart';
@@ -17,35 +17,35 @@ import 'mock_data.dart';
 /// الهدف إن الشاشات ما تعرفش الفرق، والتبديل يحصل من AppRepositories.
 
 class MockUserRepository implements UserRepository {
-  MockUserRepository({AppUser? user}) : _user = user ?? MockData.currentUser;
+  MockUserRepository({UserModel? user}) : _user = user ?? MockData.currentUser;
 
-  AppUser _user;
+  UserModel _user;
 
   @override
-  Future<AppUser?> getUser(String userId) async =>
+  Future<UserModel?> getUser(String userId) async =>
       _user.id == userId ? _user : null;
 
   @override
-  Stream<AppUser?> watchUser(String userId) async* {
+  Stream<UserModel?> watchUser(String userId) async* {
     yield _user.id == userId ? _user : null;
   }
 
   @override
-  Future<void> saveUser(AppUser user) async => _user = user;
+  Future<void> saveUser(UserModel user) async => _user = user;
 }
 
 class MockTechnicianRepository implements TechnicianRepository {
   MockTechnicianRepository({
     List<Technician>? technicians,
-    List<Review>? reviews,
+    List<ReviewModel>? reviews,
     List<ServiceCategory>? categories,
   })  : _technicians = List<Technician>.of(technicians ?? MockData.technicians),
-        _reviews = List<Review>.of(reviews ?? MockData.reviews),
+        _reviews = List<ReviewModel>.of(reviews ?? MockData.reviews),
         _categories =
             List<ServiceCategory>.of(categories ?? MockData.categories);
 
   final List<Technician> _technicians;
-  final List<Review> _reviews;
+  final List<ReviewModel> _reviews;
   final List<ServiceCategory> _categories;
   final StreamController<void> _technicianChanges =
       StreamController<void>.broadcast();
@@ -112,8 +112,8 @@ class MockTechnicianRepository implements TechnicianRepository {
   }
 
   @override
-  Stream<List<Review>> watchReviews(String technicianId) async* {
-    List<Review> current() {
+  Stream<List<ReviewModel>> watchReviews(String technicianId) async* {
+    List<ReviewModel> current() {
       final list =
           _reviews.where((review) => review.technicianId == technicianId).toList();
       list.sort((a, b) {
@@ -121,7 +121,7 @@ class MockTechnicianRepository implements TechnicianRepository {
         final bDate = b.createdAt ?? DateTime(2000);
         return bDate.compareTo(aDate);
       });
-      return List<Review>.unmodifiable(list);
+      return List<ReviewModel>.unmodifiable(list);
     }
 
     yield current();
@@ -131,7 +131,7 @@ class MockTechnicianRepository implements TechnicianRepository {
   }
 
   @override
-  Future<void> addReview(Review review) async {
+  Future<void> addReview(ReviewModel review) async {
     _reviews.insert(0, review);
     _reviewChanges.add(null);
   }
@@ -143,25 +143,25 @@ class MockTechnicianRepository implements TechnicianRepository {
 }
 
 class MockBookingRepository implements BookingRepository {
-  MockBookingRepository({List<Booking>? bookings})
-      : _bookings = List<Booking>.of(bookings ?? MockData.bookings);
+  MockBookingRepository({List<RequestModel>? bookings})
+      : _bookings = List<RequestModel>.of(bookings ?? MockData.bookings);
 
-  final List<Booking> _bookings;
+  final List<RequestModel> _bookings;
   final StreamController<void> _changes = StreamController<void>.broadcast();
   int _sequence = 1000;
 
-  List<Booking> _forUser(String userId) {
+  List<RequestModel> _forUser(String userId) {
     final list = _bookings.where((booking) => booking.userId == userId).toList();
     list.sort((a, b) {
       final aDate = a.createdAt ?? DateTime(2000);
       final bDate = b.createdAt ?? DateTime(2000);
       return bDate.compareTo(aDate);
     });
-    return List<Booking>.unmodifiable(list);
+    return List<RequestModel>.unmodifiable(list);
   }
 
   @override
-  Stream<List<Booking>> watchMyBookings(String userId) async* {
+  Stream<List<RequestModel>> watchMyBookings(String userId) async* {
     yield _forUser(userId);
     await for (final _ in _changes.stream) {
       yield _forUser(userId);
@@ -169,11 +169,11 @@ class MockBookingRepository implements BookingRepository {
   }
 
   @override
-  Future<List<Booking>> getMyBookings(String userId) async => _forUser(userId);
+  Future<List<RequestModel>> getMyBookings(String userId) async => _forUser(userId);
 
   @override
-  Stream<List<Booking>> watchTechnicianBookings(String technicianId) async* {
-    List<Booking> current() => List<Booking>.unmodifiable(
+  Stream<List<RequestModel>> watchTechnicianBookings(String technicianId) async* {
+    List<RequestModel> current() => List<RequestModel>.unmodifiable(
           _bookings.where((booking) => booking.technicianId == technicianId),
         );
 
@@ -184,7 +184,7 @@ class MockBookingRepository implements BookingRepository {
   }
 
   @override
-  Future<Booking?> getBooking(String bookingId) async {
+  Future<RequestModel?> getBooking(String bookingId) async {
     for (final booking in _bookings) {
       if (booking.id == bookingId) return booking;
     }
@@ -192,13 +192,13 @@ class MockBookingRepository implements BookingRepository {
   }
 
   @override
-  Future<String> createBooking(Booking booking) async {
+  Future<String> createBooking(RequestModel booking) async {
     _sequence += 1;
     final id = booking.id.isEmpty ? 'bk_$_sequence' : booking.id;
     final now = DateTime.now();
     _bookings.insert(
       0,
-      Booking(
+      RequestModel(
         id: id,
         userId: booking.userId,
         userName: booking.userName,

@@ -10,7 +10,7 @@ import '../../core/widgets/primary_button.dart';
 import '../../core/widgets/rating_badge.dart';
 import '../../core/widgets/status_pill.dart';
 import '../../data/app_repositories.dart';
-import '../../data/models/booking.dart';
+import '../../data/models/request_model.dart';
 import '../../data/models/technician.dart';
 
 const _weekdays = [
@@ -143,7 +143,7 @@ class _BookServiceScreenState extends State<BookServiceScreen> {
     setState(() => _sending = true);
     try {
       await repositories.bookings.createBooking(
-        Booking(
+        RequestModel(
           id: '',
           userId: user.id,
           userName: user.name,

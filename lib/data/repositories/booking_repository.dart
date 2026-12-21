@@ -1,21 +1,21 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-import '../models/booking.dart';
+import '../models/request_model.dart';
 
 /// عقد الوصول لبيانات الحجوزات.
 abstract class BookingRepository {
   /// حجوزات المستخدم الحالي (الأحدث الأول).
-  Stream<List<Booking>> watchMyBookings(String userId);
+  Stream<List<RequestModel>> watchMyBookings(String userId);
 
-  Future<List<Booking>> getMyBookings(String userId);
+  Future<List<RequestModel>> getMyBookings(String userId);
 
   /// طلبات فني معيّن (شاشة الفني).
-  Stream<List<Booking>> watchTechnicianBookings(String technicianId);
+  Stream<List<RequestModel>> watchTechnicianBookings(String technicianId);
 
-  Future<Booking?> getBooking(String bookingId);
+  Future<RequestModel?> getBooking(String bookingId);
 
   /// إنشاء حجز جديد ويرجّع الـid.
-  Future<String> createBooking(Booking booking);
+  Future<String> createBooking(RequestModel booking);
 
   Future<void> updateStatus(String bookingId, BookingStatus status);
 
@@ -33,43 +33,43 @@ class FirestoreBookingRepository implements BookingRepository {
       _db.collection('bookings');
 
   @override
-  Stream<List<Booking>> watchMyBookings(String userId) {
+  Stream<List<RequestModel>> watchMyBookings(String userId) {
     return _bookings
         .where('userId', isEqualTo: userId)
         .orderBy('createdAt', descending: true)
         .limit(50)
         .snapshots()
-        .map((snapshot) => snapshot.docs.map(Booking.fromFirestore).toList());
+        .map((snapshot) => snapshot.docs.map(RequestModel.fromFirestore).toList());
   }
 
   @override
-  Future<List<Booking>> getMyBookings(String userId) async {
+  Future<List<RequestModel>> getMyBookings(String userId) async {
     final snapshot = await _bookings
         .where('userId', isEqualTo: userId)
         .orderBy('createdAt', descending: true)
         .limit(50)
         .get();
-    return snapshot.docs.map(Booking.fromFirestore).toList();
+    return snapshot.docs.map(RequestModel.fromFirestore).toList();
   }
 
   @override
-  Stream<List<Booking>> watchTechnicianBookings(String technicianId) {
+  Stream<List<RequestModel>> watchTechnicianBookings(String technicianId) {
     return _bookings
         .where('technicianId', isEqualTo: technicianId)
         .orderBy('createdAt', descending: true)
         .limit(50)
         .snapshots()
-        .map((snapshot) => snapshot.docs.map(Booking.fromFirestore).toList());
+        .map((snapshot) => snapshot.docs.map(RequestModel.fromFirestore).toList());
   }
 
   @override
-  Future<Booking?> getBooking(String bookingId) async {
+  Future<RequestModel?> getBooking(String bookingId) async {
     final doc = await _bookings.doc(bookingId).get();
-    return doc.exists ? Booking.fromFirestore(doc) : null;
+    return doc.exists ? RequestModel.fromFirestore(doc) : null;
   }
 
   @override
-  Future<String> createBooking(Booking booking) async {
+  Future<String> createBooking(RequestModel booking) async {
     final ref = await _bookings.add(booking.toFirestore());
     return ref.id;
   }

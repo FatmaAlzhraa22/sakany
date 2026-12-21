@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sakany/data/mock/mock_data.dart';
 import 'package:sakany/data/mock/mock_repositories.dart';
-import 'package:sakany/data/models/booking.dart';
+import 'package:sakany/data/models/request_model.dart';
 import 'package:sakany/data/models/delivery_request.dart';
 import 'package:sakany/data/models/technician.dart';
 
@@ -76,7 +76,7 @@ void main() {
       final before = await repository.watchMyBookings('user_demo').first;
 
       await repository.createBooking(
-        Booking(
+        RequestModel(
           id: '',
           userId: 'user_demo',
           userName: 'طارق منصور',

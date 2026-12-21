@@ -40,8 +40,8 @@ enum BookingStatus {
 }
 
 /// حجز خدمة (طلب مساعدة من فني). مستند bookings/{id} في Firestore.
-class Booking {
-  const Booking({
+class RequestModel {
+  const RequestModel({
     required this.id,
     required this.userId,
     required this.technicianId,
@@ -87,12 +87,12 @@ class Booking {
 
   bool get isPending => status == BookingStatus.pending;
 
-  factory Booking.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
-    return Booking.fromMap(doc.data() ?? const <String, dynamic>{}, id: doc.id);
+  factory RequestModel.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
+    return RequestModel.fromMap(doc.data() ?? const <String, dynamic>{}, id: doc.id);
   }
 
-  factory Booking.fromMap(Map<String, dynamic> data, {String id = ''}) {
-    return Booking(
+  factory RequestModel.fromMap(Map<String, dynamic> data, {String id = ''}) {
+    return RequestModel(
       id: id.isEmpty ? stringFrom(data['id']) : id,
       userId: stringFrom(data['userId']),
       technicianId: stringFrom(data['technicianId']),
@@ -140,7 +140,7 @@ class Booking {
     };
   }
 
-  Booking copyWith({
+  RequestModel copyWith({
     String? technicianId,
     String? categoryId,
     String? technicianName,
@@ -156,7 +156,7 @@ class Booking {
     DateTime? scheduledDate,
     DateTime? updatedAt,
   }) {
-    return Booking(
+    return RequestModel(
       id: id,
       userId: userId,
       technicianId: technicianId ?? this.technicianId,
