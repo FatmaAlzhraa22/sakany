@@ -9,6 +9,9 @@ import '../../core/widgets/helper_avatar.dart';
 import '../../core/widgets/primary_button.dart';
 import '../../core/widgets/rating_badge.dart';
 import '../../core/widgets/status_pill.dart';
+import '../../data/app_repositories.dart';
+import '../../data/models/booking.dart';
+import '../../data/models/technician.dart';
 
 const _weekdays = [
   'الاثنين',
@@ -36,8 +39,13 @@ const _months = [
 ];
 
 /// شاشة "طلب خدمة" (Book a Service)
+/// بتستقبل الفني المختار من الشاشة اللي قبلها، أو بتجيب أول فني
+/// من TechnicianRepository لو اتفتحت من غير اختيار.
 class BookServiceScreen extends StatefulWidget {
-  const BookServiceScreen({super.key});
+  const BookServiceScreen({super.key, this.technician, this.categoryName = ''});
+
+  final Technician? technician;
+  final String categoryName;
 
   @override
   State<BookServiceScreen> createState() => _BookServiceScreenState();
@@ -45,8 +53,6 @@ class BookServiceScreen extends StatefulWidget {
 
 class _BookServiceScreenState extends State<BookServiceScreen> {
   static const _times = ['10:00 ص', '12:00 م', '2:00 م', '4:00 م', '7:00 م', '9:00 م'];
-  static const _address = 'حي النخيل، شارع الأمير فيصل، عمارة 14، شقة 28';
-  static const _hourlyRate = 35;
 
   final _description = TextEditingController();
   final _photos = <int>[];
@@ -55,6 +61,15 @@ class _BookServiceScreenState extends State<BookServiceScreen> {
   int _dayIndex = 0;
   int _timeIndex = 2;
   bool _sending = false;
+  Technician? _technician;
+  bool _loadingTechnician = false;
+
+  String get _address {
+    final address = AppRepositories.instance.currentUser.address;
+    return address.isEmpty ? 'حدد عنوان الخدمة من الملف الشخصي' : address;
+  }
+
+  double get _hourlyRate => _technician?.hourlyRate ?? 0;
 
   @override
   void initState() {
@@ -62,6 +77,28 @@ class _BookServiceScreenState extends State<BookServiceScreen> {
     final today = DateTime.now();
     _days = List.generate(
         4, (i) => DateTime(today.year, today.month, today.day + i));
+    _technician = widget.technician;
+    if (_technician == null) {
+      _loadTechnician();
+    }
+  }
+
+  Future<void> _loadTechnician() async {
+    setState(() => _loadingTechnician = true);
+    try {
+      final list = await AppRepositories.instance.technicians.getTechnicians();
+      if (!mounted) return;
+      setState(() {
+        _technician = list.isEmpty ? null : list.first;
+        _loadingTechnician = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _loadingTechnician = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('مقدرناش نحمّل الفنيين: $error')),
+      );
+    }
   }
 
   @override
@@ -90,15 +127,52 @@ class _BookServiceScreenState extends State<BookServiceScreen> {
       );
       return;
     }
+    final technician = _technician;
+    if (technician == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('اختار فني الأول')),
+      );
+      return;
+    }
+
+    final repositories = AppRepositories.instance;
+    final user = repositories.currentUser;
+    final day = _days[_dayIndex];
+    final slot = _times[_timeIndex];
+
     setState(() => _sending = true);
-    // TODO: ابعتي الطلب للباك إند (الوصف، الصور، العنوان، اليوم، الوقت)
-    await Future.delayed(const Duration(milliseconds: 800));
-    if (!mounted) return;
-    setState(() => _sending = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('تم إرسال طلبك')),
-    );
-    context.go('/requests');
+    try {
+      await repositories.bookings.createBooking(
+        Booking(
+          id: '',
+          userId: user.id,
+          userName: user.name,
+          technicianId: technician.id,
+          technicianName: technician.name,
+          technicianPhotoUrl: technician.photoUrl,
+          categoryId: technician.categoryIds.isEmpty ? '' : technician.categoryIds.first,
+          categoryName: widget.categoryName,
+          serviceType: technician.skills.isEmpty ? 'خدمة' : technician.skills.first,
+          description: _description.text.trim(),
+          address: _address,
+          timeSlot: slot,
+          estimatedPrice: technician.hourlyRate,
+          scheduledDate: day,
+        ),
+      );
+      if (!mounted) return;
+      setState(() => _sending = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم إرسال طلبك')),
+      );
+      context.go('/requests');
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _sending = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('مقدرناش نرسل الطلب: $error')),
+      );
+    }
   }
 
   @override
@@ -141,34 +215,51 @@ class _BookServiceScreenState extends State<BookServiceScreen> {
 
   // ───────── كارت المساعد ─────────
   Widget _buildHelperCard(TextTheme textTheme) {
+    final technician = _technician;
+    if (technician == null) {
+      return AppCard(
+        child: SizedBox(
+          height: 88,
+          child: Center(
+            child: _loadingTechnician
+                ? const CircularProgressIndicator(color: AppColors.primary)
+                : const Text('مفيش فني متاح دلوقتي'),
+          ),
+        ),
+      );
+    }
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const StatusPill(label: 'السباكة', icon: Icons.plumbing_rounded),
+              StatusPill(
+                label: widget.categoryName.isEmpty ? 'خدمة' : widget.categoryName,
+                icon: Icons.handyman_outlined,
+              ),
               const Spacer(),
-              Text('\$$_hourlyRate / ساعة', style: textTheme.bodySmall),
+              Text('\$${technician.hourlyRate.round()} / ساعة',
+                  style: textTheme.bodySmall),
             ],
           ),
           const SizedBox(height: 12),
           Row(
             children: [
-              const HelperAvatar(radius: 28, online: true),
+              HelperAvatar(radius: 28, imageAsset: technician.photoUrl, online: technician.isAvailableToday),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('طارق منصور', style: textTheme.titleMedium),
+                    Text(technician.name, style: textTheme.titleMedium),
                     const SizedBox(height: 2),
                     Wrap(
                       crossAxisAlignment: WrapCrossAlignment.center,
                       spacing: 8,
                       children: [
-                        Text('مساعد سباكة معتمد', style: textTheme.bodySmall),
-                        const RatingBadge(rating: 4.9, count: 127),
+                        Text(technician.headline, style: textTheme.bodySmall),
+                        RatingBadge(rating: technician.rating, count: technician.reviewsCount),
                       ],
                     ),
                   ],
@@ -332,7 +423,7 @@ class _BookServiceScreenState extends State<BookServiceScreen> {
         children: [
           Text('ملخص الطلب', style: textTheme.titleMedium),
           const SizedBox(height: 12),
-          const _SummaryRow(label: 'الخدمة', value: 'فحص وإصلاح سباكة'),
+          const _SummaryRow(label: 'الخدمة', value: 'خدمة منزلية'),
           const SizedBox(height: 8),
           _SummaryRow(
             label: 'الموعد',
@@ -343,7 +434,7 @@ class _BookServiceScreenState extends State<BookServiceScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text('التكلفة التقديرية', style: textTheme.titleMedium),
-              Text('\$$_hourlyRate / ساعة',
+              Text('\$${_hourlyRate.round()} / ساعة',
                   style:
                       textTheme.titleLarge?.copyWith(color: AppColors.primary)),
             ],

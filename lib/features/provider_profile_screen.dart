@@ -1,34 +1,32 @@
 import 'package:flutter/material.dart';
+
+import '../data/app_repositories.dart';
+import '../data/models/review.dart';
+import '../data/models/technician.dart';
+import 'provider/provider_profile_edit_screen.dart';
 import '../shared/help_common.dart';
 
-class Review {
-  final String name, text, when;
-  final double rate;
-  const Review(this.name, this.rate, this.text, this.when);
-}
-
-const _sampleReviews = <Review>[
-  Review('سارة العتيبي', 5.0, 'وصل في الموعد تماماً وأصلح تسريب المطبخ بسرعة ونظافة. أنصح بالتعامل معه.', 'قبل يومين'),
-  Review('محمد الدوسري', 4.9, 'عمل متقن في تركيب السخان وشرح واضح للتفاصيل والمقابل متفق عليه مسبقاً.', 'قبل أسبوع'),
-];
-
+/// الملف الشخصي لمقدم الخدمة.
+/// البيانات من Technician + التقييمات من TechnicianRepository.
 class ProviderProfileScreen extends StatelessWidget {
-  final Helper helper;
+  final Technician technician;
+  final String categoryName;
   final String? bio;
   final int? completedJobs, responseMinutes;
 
-  /// لو null بياخد الصور من helper.gallery
-  final List<String?>? gallery; // ← تعديل
-  final List<Review> reviews;
+  /// لو null بياخد الصور من technician.gallery
+  final List<String?>? gallery;
+  final List<Review>? reviews;
 
   const ProviderProfileScreen({
     super.key,
-    required this.helper,
+    required this.technician,
+    this.categoryName = '',
     this.bio,
     this.completedJobs,
     this.responseMinutes,
-    this.gallery, // ← تعديل
-    this.reviews = _sampleReviews,
+    this.gallery,
+    this.reviews,
   });
 
   Widget _card(String title, Widget child, {Widget? trailing}) => Container(
@@ -84,9 +82,18 @@ class ProviderProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final h = helper;
-    final photos = gallery ?? (h.gallery.isEmpty ? const <String?>[null, null, null] : h.gallery); // ← تعديل
-    final about = bio ?? 'بساعد جيراني في ${h.skills.join('، ')} بخبرة ${h.expText}. أتفق معاك على التفاصيل والمقابل قبل ما نبدأ.';
+    final h = technician;
+    final photos = gallery ?? (h.gallery.isEmpty ? const <String?>[null, null, null] : h.gallery);
+    final about = bio ??
+        (h.bio.isNotEmpty
+            ? h.bio
+            : 'بساعد جيراني في ${h.skills.join('، ')} ${h.experienceText}. أتفق معاك على التفاصيل والمقابل قبل ما نبدأ.');
+    final hours = h.workingHours.isEmpty
+        ? const <String, String>{'السبت - الخميس': '8:00 ص - 6:00 م'}
+        : h.workingHours;
+
+    final currentUser = AppRepositories.instance.currentUser;
+    final canEdit = currentUser.technicianId != null && currentUser.technicianId == h.id;
 
     return Scaffold(
       appBar: AppBar(
@@ -95,6 +102,15 @@ class ProviderProfileScreen extends StatelessWidget {
         leading: const BackButton(),
         title: const Text('الملف الشخصي لمقدم الخدمة', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         actions: [
+          if (canEdit)
+            IconButton(
+              tooltip: 'تعديل بروفايلي',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => ProviderProfileEditScreen(technician: h)),
+              ),
+            ),
           IconButton(
             icon: const Icon(Icons.share_outlined),
             onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم نسخ رابط الملف الشخصي'), behavior: SnackBarBehavior.floating)),
@@ -117,8 +133,8 @@ class ProviderProfileScreen extends StatelessWidget {
                     width: 64,
                     height: 64,
                     child: AppImage(
-                      src: h.image,
-                      placeholder: Container(color: kTint, alignment: Alignment.center, child: Text(h.name[0], style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: kGreen))),
+                      src: h.photoUrl,
+                      placeholder: Container(color: kTint, alignment: Alignment.center, child: Text(h.name.isEmpty ? '?' : h.name[0], style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: kGreen))),
                     ),
                   ),
                 ),
@@ -131,11 +147,11 @@ class ProviderProfileScreen extends StatelessWidget {
                       const Icon(Icons.verified, size: 18, color: kGreen),
                     ]),
                     const SizedBox(height: 4),
-                    Text('${h.role} • ${h.tag}', style: const TextStyle(fontSize: 13, color: Colors.black54)),
+                    Text('${h.headline} • ${h.tag}', style: const TextStyle(fontSize: 13, color: Colors.black54)),
                     const SizedBox(height: 4),
                     Text.rich(TextSpan(children: [
-                      TextSpan(text: '★ ${h.rate.toStringAsFixed(1)} ', style: const TextStyle(color: Color(0xFFB7791F), fontWeight: FontWeight.bold)),
-                      TextSpan(text: '(${h.reviews} تقييم)'),
+                      TextSpan(text: '★ ${h.rating.toStringAsFixed(1)} ', style: const TextStyle(color: Color(0xFFB7791F), fontWeight: FontWeight.bold)),
+                      TextSpan(text: '(${h.reviewsCount} تقييم)'),
                     ]), style: const TextStyle(fontSize: 13)),
                   ]),
                 ),
@@ -143,16 +159,16 @@ class ProviderProfileScreen extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(color: kTint, borderRadius: BorderRadius.circular(10)),
                   child: Column(children: [
-                    Text('\$${h.price}', style: const TextStyle(fontWeight: FontWeight.bold, color: kGreen)),
+                    Text('\$${h.hourlyRate.round()}', style: const TextStyle(fontWeight: FontWeight.bold, color: kGreen)),
                     const Text('/ ساعة', style: TextStyle(fontSize: 11)),
                   ]),
                 ),
               ]),
               const Divider(height: 24, color: kLine),
               Row(children: [
-                _stat('${completedJobs ?? h.reviews + 57}', 'مهمة مكتملة'),
-                _stat('${h.exp} سنوات', 'الخبرة'),
-                _stat('${responseMinutes ?? 15} د', 'سرعة الرد'),
+                _stat('${completedJobs ?? h.completedJobs}', 'مهمة مكتملة'),
+                _stat('${h.experienceYears} سنوات', 'الخبرة'),
+                _stat('${responseMinutes ?? h.responseMinutes} د', 'سرعة الرد'),
               ]),
             ]),
           ),
@@ -163,18 +179,18 @@ class ProviderProfileScreen extends StatelessWidget {
 
           _card(
             'معرض الأعمال السابقة',
-            trailing: Text('${photos.length} صور', style: const TextStyle(fontSize: 12, color: Colors.black54)), // ← تعديل
+            trailing: Text('${photos.length} صور', style: const TextStyle(fontSize: 12, color: Colors.black54)),
             SizedBox(
               height: 90,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
-                itemCount: photos.length, // ← تعديل
+                itemCount: photos.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 8),
                 itemBuilder: (c, i) => GestureDetector(
-                  onTap: () => _openPhoto(c, photos[i]), // ← تعديل
+                  onTap: () => _openPhoto(c, photos[i]),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(12),
-                    child: SizedBox(width: 110, child: AppImage(src: photos[i], placeholder: _photoPlaceholder())), // ← تعديل
+                    child: SizedBox(width: 110, child: AppImage(src: photos[i], placeholder: _photoPlaceholder())),
                   ),
                 ),
               ),
@@ -183,36 +199,36 @@ class ProviderProfileScreen extends StatelessWidget {
 
           _card(
             'ساعات العمل المتاحة',
-            trailing: _chip('متاح اليوم', bg: kTint),
-            Column(children: const [
-              _HoursRow('السبت - الخميس', '8:00 ص - 6:00 م'),
-              SizedBox(height: 8),
-              _HoursRow('حالات الطوارئ (تسريب المياه)', 'متاح 24/7'),
+            trailing: _chip(h.isAvailableToday ? 'متاح اليوم' : 'بالموعد', bg: kTint),
+            Column(children: [
+              for (final entry in hours.entries) ...[
+                _HoursRow(entry.key, entry.value),
+                if (entry.key != hours.keys.last) const SizedBox(height: 8),
+              ],
             ]),
           ),
 
           _card(
             'تقييمات الجيران',
-            trailing: Text('${h.reviews} تقييم', style: const TextStyle(fontSize: 12, color: Colors.black54)),
-            Column(children: [
-              for (final r in reviews)
-                Container(
-                  width: double.infinity,
-                  margin: const EdgeInsets.only(bottom: 10),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: const Color(0xFFF6F9F7), borderRadius: BorderRadius.circular(14), border: Border.all(color: kLine)),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      Expanded(child: Text(r.name, style: const TextStyle(fontWeight: FontWeight.bold))),
-                      Text('★ ${r.rate.toStringAsFixed(1)}', style: const TextStyle(color: Color(0xFFB7791F), fontWeight: FontWeight.bold)),
-                    ]),
-                    const SizedBox(height: 6),
-                    Text(r.text, style: const TextStyle(fontSize: 13, height: 1.6)),
-                    const SizedBox(height: 6),
-                    Text(r.when, style: const TextStyle(fontSize: 12, color: Colors.black54)),
-                  ]),
-                ),
-            ]),
+            trailing: Text('${h.reviewsCount} تقييم', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+            reviews != null
+                ? _reviewsList(reviews!)
+                : StreamBuilder<List<Review>>(
+                    stream: AppRepositories.instance.technicians.watchReviews(h.id),
+                    builder: (context, snapshot) {
+                      if (snapshot.hasError) {
+                        return const Text('مقدرناش نحمّل التقييمات دلوقتي.', style: TextStyle(fontSize: 13, color: Colors.black54));
+                      }
+                      if (!snapshot.hasData) {
+                        return const Center(child: Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator(color: kGreen)));
+                      }
+                      final items = snapshot.data!;
+                      if (items.isEmpty) {
+                        return const Text('لسه مفيش تقييمات مكتوبة للفني ده.', style: TextStyle(fontSize: 13, color: Colors.black54));
+                      }
+                      return _reviewsList(items);
+                    },
+                  ),
           ),
         ],
       ),
@@ -230,7 +246,7 @@ class ProviderProfileScreen extends StatelessWidget {
                     isScrollControlled: true,
                     showDragHandle: true,
                     backgroundColor: Colors.white,
-                    builder: (_) => RequestSheet(helper: h),
+                    builder: (_) => RequestSheet(technician: h, categoryName: categoryName),
                   );
                   if (sent == true && context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تم إرسال طلبك لـ ${h.name}'), behavior: SnackBarBehavior.floating));
@@ -248,7 +264,7 @@ class ProviderProfileScreen extends StatelessWidget {
                 isScrollControlled: true,
                 showDragHandle: true,
                 backgroundColor: Colors.white,
-                builder: (_) => MessageSheet(helper: h),
+                builder: (_) => MessageSheet(technician: h),
               ),
               icon: const Icon(Icons.chat_bubble_outline, size: 18),
               label: const Text('محادثة'),
@@ -259,6 +275,26 @@ class ProviderProfileScreen extends StatelessWidget {
       ),
     );
   }
+
+  Widget _reviewsList(List<Review> items) => Column(children: [
+        for (final r in items)
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: const Color(0xFFF6F9F7), borderRadius: BorderRadius.circular(14), border: Border.all(color: kLine)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(child: Text(r.userName, style: const TextStyle(fontWeight: FontWeight.bold))),
+                Text('★ ${r.rating.toStringAsFixed(1)}', style: const TextStyle(color: Color(0xFFB7791F), fontWeight: FontWeight.bold)),
+              ]),
+              const SizedBox(height: 6),
+              Text(r.comment, style: const TextStyle(fontSize: 13, height: 1.6)),
+              const SizedBox(height: 6),
+              Text(r.whenText, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+            ]),
+          ),
+      ]);
 }
 
 class _HoursRow extends StatelessWidget {

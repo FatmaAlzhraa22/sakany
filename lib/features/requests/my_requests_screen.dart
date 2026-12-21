@@ -9,75 +9,14 @@ import '../../core/widgets/circle_icon_button.dart';
 import '../../core/widgets/helper_avatar.dart';
 import '../../core/widgets/primary_button.dart';
 import '../../core/widgets/status_pill.dart';
-
-enum _Status { pending, accepted, done }
+import '../../data/app_repositories.dart';
+import '../../data/models/booking.dart';
+import '../delivery/delivery_list_screen.dart';
 
 enum _StepState { done, upcoming, waiting }
 
-class _Request {
-  const _Request({
-    required this.helper,
-    required this.category,
-    required this.categoryIcon,
-    required this.when,
-    required this.price,
-    required this.status,
-    required this.steps,
-  });
-
-  final String helper;
-  final String category;
-  final IconData categoryIcon;
-  final String when;
-  final String price;
-  final _Status status;
-  final List<(String, _StepState)> steps;
-}
-
-// TODO: بدّلي الداتا دي بالطلبات الحقيقية من الباك إند
-const _requests = <_Request>[
-  _Request(
-    helper: 'طارق منصور',
-    category: 'السباكة',
-    categoryIcon: Icons.plumbing_rounded,
-    when: 'اليوم، 2:00 م',
-    price: '\$35 / ساعة',
-    status: _Status.accepted,
-    steps: [
-      ('تم الإرسال', _StepState.done),
-      ('تم القبول', _StepState.done),
-      ('في الطريق', _StepState.upcoming),
-    ],
-  ),
-  _Request(
-    helper: 'زيد المطيري',
-    category: 'الكهرباء',
-    categoryIcon: Icons.bolt_rounded,
-    when: 'غداً، 11:00 ص',
-    price: '\$45 / ساعة',
-    status: _Status.pending,
-    steps: [
-      ('تم الإرسال', _StepState.done),
-      ('بانتظار الرد', _StepState.waiting),
-      ('مكتمل', _StepState.upcoming),
-    ],
-  ),
-  _Request(
-    helper: 'عمر فاروق',
-    category: 'التوصيل',
-    categoryIcon: Icons.delivery_dining_outlined,
-    when: 'أمس، 4:00 م',
-    price: '\$12',
-    status: _Status.done,
-    steps: [
-      ('تم الإرسال', _StepState.done),
-      ('تم القبول', _StepState.done),
-      ('مكتمل', _StepState.done),
-    ],
-  ),
-];
-
-/// شاشة "طلباتي" (My Requests) — بتتعرض جوه الـ ShellRoute فالـ bottom nav ظاهر
+/// شاشة "طلباتي" (My Requests) — بتتعرض جوه الـShellRoute فالـ bottom nav ظاهر.
+/// الحجوزات بتيجي من BookingRepository (Firestore أو محلي).
 class MyRequestsScreen extends StatefulWidget {
   const MyRequestsScreen({super.key});
 
@@ -88,23 +27,26 @@ class MyRequestsScreen extends StatefulWidget {
 class _MyRequestsScreenState extends State<MyRequestsScreen> {
   static const _filters = ['الكل', 'قيد الانتظار', 'مقبول', 'مكتمل'];
 
+  late final Stream<List<Booking>> _bookings = AppRepositories
+      .instance.bookings
+      .watchMyBookings(AppRepositories.instance.currentUser.id);
+
   int _filter = 0;
 
-  List<_Request> get _visible {
+  List<Booking> _visible(List<Booking> bookings) {
     final status = switch (_filter) {
-      1 => _Status.pending,
-      2 => _Status.accepted,
-      3 => _Status.done,
+      1 => BookingStatus.pending,
+      2 => BookingStatus.accepted,
+      3 => BookingStatus.completed,
       _ => null,
     };
-    if (status == null) return _requests;
-    return _requests.where((r) => r.status == status).toList();
+    if (status == null) return bookings;
+    return bookings.where((booking) => booking.status == status).toList();
   }
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final visible = _visible;
 
     return Column(
       children: [
@@ -122,42 +64,124 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
           ],
         ),
         Expanded(
-          child: ListView(
-            // 100 تحت عشان الـ bottom nav العايم
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          child: StreamBuilder<List<Booking>>(
+            stream: _bookings,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return _placeholder(
+                  textTheme,
+                  'مقدرناش نحمّل طلباتك',
+                  snapshot.error.toString(),
+                );
+              }
+              if (!snapshot.hasData) {
+                return const Center(
+                  child: CircularProgressIndicator(color: AppColors.primary),
+                );
+              }
+              final visible = _visible(snapshot.data!);
+
+              return ListView(
+                // 100 تحت عشان الـ bottom nav العايم
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
                 children: [
-                  Text('طلباتي', style: textTheme.headlineMedium),
-                  Text('${visible.length} طلبات', style: textTheme.bodySmall),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('طلباتي', style: textTheme.headlineMedium),
+                      Text('${visible.length} طلبات', style: textTheme.bodySmall),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  _DeliveryEntry(
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const DeliveryListScreen()),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  _FilterTabs(
+                    labels: _filters,
+                    selected: _filter,
+                    onChanged: (i) => setState(() => _filter = i),
+                  ),
+                  const SizedBox(height: 16),
+                  if (visible.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 40),
+                      child: Center(
+                        child: Text('مفيش طلبات هنا', style: textTheme.bodySmall),
+                      ),
+                    )
+                  else
+                    for (final r in visible)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _RequestCard(booking: r),
+                      ),
                 ],
-              ),
-              const SizedBox(height: 14),
-              _FilterTabs(
-                labels: _filters,
-                selected: _filter,
-                onChanged: (i) => setState(() => _filter = i),
-              ),
-              const SizedBox(height: 16),
-              if (visible.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 40),
-                  child: Center(
-                    child: Text('مفيش طلبات هنا', style: textTheme.bodySmall),
-                  ),
-                )
-              else
-                for (final r in visible)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: _RequestCard(request: r),
-                  ),
-            ],
+              );
+            },
           ),
         ),
       ],
+    );
+  }
+
+  Widget _placeholder(TextTheme textTheme, String title, String body) => Padding(
+        padding: const EdgeInsets.all(24),
+        child: Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.cloud_off_rounded, color: AppColors.textMuted, size: 34),
+            const SizedBox(height: 10),
+            Text(title, style: textTheme.titleMedium),
+            const SizedBox(height: 4),
+            Text(body, textAlign: TextAlign.center, style: textTheme.bodySmall),
+          ]),
+        ),
+      );
+}
+
+/// مدخل قسم التوصيل من شاشة طلباتي.
+class _DeliveryEntry extends StatelessWidget {
+  const _DeliveryEntry({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return AppCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: AppColors.mint,
+              borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+            ),
+            child: const Icon(Icons.delivery_dining_outlined,
+                color: AppColors.primary),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('قسم التوصيل', style: textTheme.titleMedium),
+                const SizedBox(height: 2),
+                Text('طلبات التوصيل وحالتها', style: textTheme.bodySmall),
+              ],
+            ),
+          ),
+          const Icon(Icons.arrow_forward_ios_rounded,
+              size: 14, color: AppColors.textMuted),
+        ],
+      ),
     );
   }
 }
@@ -234,19 +258,73 @@ class _FilterTabs extends StatelessWidget {
 
 // ───────── كارت الطلب ─────────
 class _RequestCard extends StatelessWidget {
-  const _RequestCard({required this.request});
+  const _RequestCard({required this.booking});
 
-  final _Request request;
+  final Booking booking;
+
+  static const _months = [
+    'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+    'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+  ];
+
+  IconData get _categoryIcon => switch (booking.categoryId) {
+        'plumbing' => Icons.plumbing_rounded,
+        'electricity' => Icons.bolt_rounded,
+        'carpentry' => Icons.carpenter_rounded,
+        'delivery' => Icons.delivery_dining_outlined,
+        _ => Icons.handyman_outlined,
+      };
+
+  String get _whenText {
+    final date = booking.scheduledDate;
+    if (date == null) return booking.timeSlot;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(date.year, date.month, date.day);
+    final diff = day.difference(today).inDays;
+    final label = switch (diff) {
+      0 => 'اليوم',
+      1 => 'غداً',
+      -1 => 'أمس',
+      _ => '${date.day} ${_months[date.month - 1]}',
+    };
+    return booking.timeSlot.isEmpty ? label : '$label، ${booking.timeSlot}';
+  }
+
+  List<(String, _StepState)> get _steps {
+    final status = booking.status;
+    if (status == BookingStatus.cancelled) {
+      return [
+        ('تم الإرسال', _StepState.done),
+        ('ملغي', _StepState.done),
+      ];
+    }
+    return [
+      ('تم الإرسال', _StepState.done),
+      ('تم القبول',
+          status == BookingStatus.pending ? _StepState.waiting : _StepState.done),
+      ('في الطريق', switch (status) {
+        BookingStatus.pending || BookingStatus.accepted => _StepState.upcoming,
+        BookingStatus.onTheWay => _StepState.waiting,
+        _ => _StepState.done,
+      }),
+      ('مكتمل', status == BookingStatus.completed
+          ? _StepState.done
+          : _StepState.upcoming),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final r = request;
+    final b = booking;
 
-    final (statusLabel, statusBg, statusFg) = switch (r.status) {
-      _Status.pending => ('قيد الانتظار', AppColors.sand, AppColors.warning),
-      _Status.accepted => ('مقبول', AppColors.mint, AppColors.success),
-      _Status.done => ('مكتمل', AppColors.mint, AppColors.textMuted),
+    final (statusLabel, statusBg, statusFg) = switch (b.status) {
+      BookingStatus.pending => ('قيد الانتظار', AppColors.sand, AppColors.warning),
+      BookingStatus.accepted => ('مقبول', AppColors.mint, AppColors.success),
+      BookingStatus.onTheWay => ('في الطريق', AppColors.mint, AppColors.success),
+      BookingStatus.completed => ('مكتمل', AppColors.mint, AppColors.textMuted),
+      BookingStatus.cancelled => ('ملغي', AppColors.sand, AppColors.error),
     };
 
     return AppCard(
@@ -254,7 +332,10 @@ class _RequestCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              StatusPill(label: r.category, icon: r.categoryIcon),
+              StatusPill(
+                label: b.categoryName.isEmpty ? 'خدمة' : b.categoryName,
+                icon: _categoryIcon,
+              ),
               const Spacer(),
               StatusPill(
                 label: statusLabel,
@@ -266,19 +347,19 @@ class _RequestCard extends StatelessWidget {
           const SizedBox(height: 12),
           Row(
             children: [
-              const HelperAvatar(radius: 26),
+              HelperAvatar(radius: 26, imageAsset: b.technicianPhotoUrl),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(r.helper, style: textTheme.titleMedium),
+                    Text(b.technicianName, style: textTheme.titleMedium),
                     const SizedBox(height: 2),
-                    Text(r.when, style: textTheme.bodySmall),
+                    Text(_whenText, style: textTheme.bodySmall),
                   ],
                 ),
               ),
-              Text(r.price,
+              Text('\$${b.estimatedPrice.round()}',
                   style: textTheme.titleMedium
                       ?.copyWith(color: AppColors.primary)),
             ],
@@ -287,7 +368,7 @@ class _RequestCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              for (final s in r.steps) _StepLabel(label: s.$1, state: s.$2),
+              for (final s in _steps) _StepLabel(label: s.$1, state: s.$2),
             ],
           ),
           const SizedBox(height: 14),
@@ -297,7 +378,7 @@ class _RequestCard extends StatelessWidget {
             iconAtEnd: true,
             // المكتمل يفتح التقييم، والباقي يفتح المحادثة
             onPressed: () =>
-                context.push(r.status == _Status.done ? '/rate' : '/chat'),
+                context.push(b.status == BookingStatus.completed ? '/rate' : '/chat'),
           ),
         ],
       ),

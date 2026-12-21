@@ -7,7 +7,14 @@ import '../../core/widgets/app_card.dart';
 import '../../core/widgets/app_top_bar.dart';
 import '../../core/widgets/helper_avatar.dart';
 import '../../core/widgets/search_field.dart';
+import '../../data/app_repositories.dart';
+import '../../data/models/booking.dart';
 
+/// محادثة مع فني، مبنية من آخر حجز بين المستخدم والفني.
+///
+/// ملاحظة: الرسائل نفسها لسه مش متخزنة في الباك إند (محتاجة
+/// collection conversations/messages — مش ضمن المطلوب الحالي)،
+/// فالقايمة بتعرض آخر طلب وحالته لحد ما الشات يتربط.
 class _Conversation {
   const _Conversation({
     required this.name,
@@ -15,8 +22,6 @@ class _Conversation {
     required this.lastMessage,
     required this.time,
     this.avatar,
-    this.unread = 0,
-    this.online = false,
   });
 
   final String name;
@@ -24,37 +29,40 @@ class _Conversation {
   final String lastMessage;
   final String time;
   final String? avatar;
-  final int unread;
-  final bool online;
-}
 
-// TODO: بدّلي الداتا دي بالمحادثات الحقيقية من الباك إند
-const _conversations = <_Conversation>[
-  _Conversation(
-    name: 'طارق منصور',
-    role: 'السباكة',
-    lastMessage: 'وضحت الصورة، معايا القطعة المطلوبة وهوصلك في الميعاد.',
-    time: '10:19 ص',
-    avatar: 'assets/images/profiles/tarek.jpg',
-    unread: 2,
-    online: true,
-  ),
-  _Conversation(
-    name: 'زيد المطيري',
-    role: 'الكهرباء',
-    lastMessage: 'تمام، هراجع القواطع وأبلغك بالنتيجة.',
-    time: 'أمس',
-    avatar: 'assets/images/profiles/zaid.jpg',
-  ),
-  _Conversation(
-    name: 'عمر فاروق',
-    role: 'النجارة',
-    lastMessage: 'ممكن تبعتيلي مقاسات الدولاب؟',
-    time: 'الأحد',
-    avatar: 'assets/images/profiles/omar.jpg',
-    online: true,
-  ),
-];
+  factory _Conversation.fromBooking(Booking booking) {
+    final date = booking.updatedAt ?? booking.createdAt;
+    return _Conversation(
+      name: booking.technicianName,
+      role: booking.categoryName.isEmpty ? 'خدمة' : booking.categoryName,
+      lastMessage: booking.description.isEmpty
+          ? '${booking.serviceType} • ${booking.status.label}'
+          : '${booking.serviceType} • ${booking.status.label} — ${booking.description}',
+      time: _timeLabel(date),
+      avatar: booking.technicianPhotoUrl != null &&
+              booking.technicianPhotoUrl!.startsWith('assets/')
+          ? booking.technicianPhotoUrl
+          : null,
+    );
+  }
+
+  static String _timeLabel(DateTime? date) {
+    if (date == null) return '';
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(date.year, date.month, date.day);
+    final diff = today.difference(day).inDays;
+    if (diff == 0) {
+      final hour = date.hour % 12 == 0 ? 12 : date.hour % 12;
+      final period = date.hour < 12 ? 'ص' : 'م';
+      final minute = date.minute.toString().padLeft(2, '0');
+      return '$hour:$minute $period';
+    }
+    if (diff == 1) return 'أمس';
+    if (diff < 7) return 'قبل $diff أيام';
+    return '${date.day}/${date.month}';
+  }
+}
 
 /// تاب "الرسائل": قايمة المحادثات، والضغط على محادثة بيفتح /chat
 class MessagesScreen extends StatefulWidget {
@@ -65,51 +73,101 @@ class MessagesScreen extends StatefulWidget {
 }
 
 class _MessagesScreenState extends State<MessagesScreen> {
+  late final Stream<List<Booking>> _bookings = AppRepositories
+      .instance.bookings
+      .watchMyBookings(AppRepositories.instance.currentUser.id);
+
   String _query = '';
+
+  /// محادثة واحدة لكل فني، بآخر حجز بينهم.
+  List<_Conversation> _conversations(List<Booking> bookings) {
+    final latest = <String, Booking>{};
+    for (final booking in bookings) {
+      final current = latest[booking.technicianId];
+      final bookingDate = booking.updatedAt ?? booking.createdAt ?? DateTime(2000);
+      final currentDate = current?.updatedAt ?? current?.createdAt ?? DateTime(2000);
+      if (current == null || bookingDate.isAfter(currentDate)) {
+        latest[booking.technicianId] = booking;
+      }
+    }
+    final list = latest.values.map(_Conversation.fromBooking).toList();
+    list.sort((a, b) => a.name.compareTo(b.name));
+    return list;
+  }
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final visible = _conversations
-        .where((c) => c.name.contains(_query) || c.role.contains(_query))
-        .toList();
 
     return Column(
       children: [
         const AppTopBar(title: 'الرسائل', showBack: false),
         Expanded(
-          child: ListView(
-            // 100 تحت عشان الـ bottom nav العايم
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          child: StreamBuilder<List<Booking>>(
+            stream: _bookings,
+            builder: (context, snapshot) {
+              final loading = !snapshot.hasData;
+              final all = snapshot.hasData
+                  ? _conversations(snapshot.data!)
+                  : const <_Conversation>[];
+              final visible = all
+                  .where((c) => c.name.contains(_query) || c.role.contains(_query))
+                  .toList();
+
+              return ListView(
+                // 100 تحت عشان الـ bottom nav العايم
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
                 children: [
-                  Text('المحادثات', style: textTheme.headlineMedium),
-                  Text('${visible.length} محادثات', style: textTheme.bodySmall),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('المحادثات', style: textTheme.headlineMedium),
+                      Text('${visible.length} محادثات', style: textTheme.bodySmall),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  SearchField(
+                    hint: 'ابحثي في المحادثات',
+                    onChanged: (v) => setState(() => _query = v.trim()),
+                  ),
+                  const SizedBox(height: 16),
+                  if (loading)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 40),
+                      child: Center(
+                        child: CircularProgressIndicator(color: AppColors.primary),
+                      ),
+                    )
+                  else if (snapshot.hasError)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 40),
+                      child: Center(
+                        child: Text('مقدرناش نحمّل المحادثات', style: textTheme.bodySmall),
+                      ),
+                    )
+                  else if (visible.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 40),
+                      child: Center(
+                        child: Text(
+                          all.isEmpty
+                              ? 'لسه مفيش محادثات. اطلب خدمة من أي فني وهتظهر هنا.'
+                              : 'مفيش محادثات هنا',
+                          textAlign: TextAlign.center,
+                          style: textTheme.bodySmall,
+                        ),
+                      ),
+                    )
+                  else
+                    for (final c in visible)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _ConversationTile(conversation: c),
+                      ),
                 ],
-              ),
-              const SizedBox(height: 14),
-              SearchField(
-                hint: 'ابحثي في المحادثات',
-                onChanged: (v) => setState(() => _query = v.trim()),
-              ),
-              const SizedBox(height: 16),
-              if (visible.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 40),
-                  child: Center(
-                    child: Text('مفيش محادثات هنا', style: textTheme.bodySmall),
-                  ),
-                )
-              else
-                for (final c in visible)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: _ConversationTile(conversation: c),
-                  ),
-            ],
+              );
+            },
           ),
         ),
       ],
@@ -131,7 +189,7 @@ class _ConversationTile extends StatelessWidget {
       onTap: () => context.push('/chat'),
       child: Row(
         children: [
-          HelperAvatar(radius: 26, imageAsset: c.avatar, online: c.online),
+          HelperAvatar(radius: 26, imageAsset: c.avatar),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -161,23 +219,6 @@ class _ConversationTile extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: textTheme.bodySmall),
                     ),
-                    if (c.unread > 0) ...[
-                      const SizedBox(width: 8),
-                      Container(
-                        width: 22,
-                        height: 22,
-                        alignment: Alignment.center,
-                        decoration: const BoxDecoration(
-                          color: AppColors.primary,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Text('${c.unread}',
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700)),
-                      ),
-                    ],
                   ],
                 ),
               ],

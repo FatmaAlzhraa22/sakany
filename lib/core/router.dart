@@ -9,6 +9,7 @@ import '../features/auth/forgot_password_screen.dart';
 import '../features/booking/book_service_screen.dart';
 import '../features/apartment_details_screen.dart';
 import '../features/chat/chat_screen.dart';
+import '../features/delivery/delivery_list_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/messages/messages_screen.dart';
 import '../features/property_listing_screen.dart';
@@ -44,6 +45,10 @@ final router = GoRouter(
     ),
     GoRoute(path: '/chat', builder: (_, __) => const ChatScreen()),
     GoRoute(path: '/rate', builder: (_, __) => const ServiceRatingScreen()),
+    GoRoute(
+      path: '/delivery',
+      builder: (_, __) => const DeliveryListScreen(),
+    ),
     GoRoute(
       path: '/help/plumbing',
       builder: (_, __) => const PlumbingHelpScreen(),

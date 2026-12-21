@@ -4,8 +4,12 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/router.dart';
 import 'core/theme/app_theme.dart';
+import 'data/app_repositories.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // لو Firebase مش مربوط بعد، التطبيق بيكمل ببيانات محلية.
+  await AppRepositories.init();
   runApp(const SakaniApp());
 }
 

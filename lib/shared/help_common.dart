@@ -1,38 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../data/app_repositories.dart';
+import '../data/models/booking.dart';
+import '../data/models/technician.dart';
+
 const kGreen = Color(0xFF1F5A40);
 const kTint = Color(0xFFE6EFE9);
 const kLine = Color(0xFFDFE7E2);
 
-/* ───────────── Models ───────────── */
-
-class Helper {
-  final int id, price, exp, reviews;
-  final String name, role, tag;
-  final String? image; // رابط http أو مسار asset (اختياري)
-  final List<String> gallery; // صور معرض الأعمال (اختياري)
-  final double rate;
-  final bool today, scheduled, fast;
-  final List<String> skills;
-  const Helper({
-    required this.id,
-    required this.name,
-    required this.role,
-    required this.tag,
-    required this.price,
-    required this.rate,
-    required this.reviews,
-    required this.exp,
-    required this.skills,
-    this.image,
-    this.gallery = const [],
-    this.today = false,
-    this.scheduled = false,
-    this.fast = false,
-  });
-
-  String get expText => exp > 10 ? 'خبرة $exp سنة' : 'خبرة $exp سنوات';
-}
+/* ───────────── Filters ───────────── */
 
 enum Sort { rating, priceAsc, exp }
 
@@ -97,14 +73,14 @@ Widget pill(String label, bool selected, ValueChanged<bool> onChanged) => Filter
     );
 
 class HelperCard extends StatelessWidget {
-  final Helper helper;
+  final Technician technician;
   final VoidCallback onRequest, onMessage;
   final VoidCallback? onTap;
-  const HelperCard({super.key, required this.helper, required this.onRequest, required this.onMessage, this.onTap});
+  const HelperCard({super.key, required this.technician, required this.onRequest, required this.onMessage, this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final h = helper;
+    final h = technician;
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -122,7 +98,7 @@ class HelperCard extends StatelessWidget {
                 width: 54,
                 height: 54,
                 child: AppImage(
-                  src: h.image,
+                  src: h.photoUrl,
                   placeholder: Container(
                     color: kTint,
                     alignment: Alignment.center,
@@ -143,16 +119,16 @@ class HelperCard extends StatelessWidget {
                   ),
                 ]),
                 const SizedBox(height: 4),
-                Text('${h.role} • ${h.expText}', style: const TextStyle(fontSize: 13, color: Colors.black54)),
+                Text('${h.headline} • ${h.experienceText}', style: const TextStyle(fontSize: 13, color: Colors.black54)),
                 const SizedBox(height: 4),
                 Text.rich(TextSpan(children: [
-                  TextSpan(text: '★ ${h.rate.toStringAsFixed(1)} ', style: const TextStyle(color: Color(0xFFB7791F), fontWeight: FontWeight.bold)),
-                  TextSpan(text: '(${h.reviews} تقييم)'),
+                  TextSpan(text: '★ ${h.rating.toStringAsFixed(1)} ', style: const TextStyle(color: Color(0xFFB7791F), fontWeight: FontWeight.bold)),
+                  TextSpan(text: '(${h.reviewsCount} تقييم)'),
                 ]), style: const TextStyle(fontSize: 13)),
               ]),
             ),
             Column(children: [
-              Text('\$${h.price}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+              Text('\$${h.hourlyRate.round()}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
               const Text('/ ساعة', style: TextStyle(fontSize: 12, color: Colors.black54)),
             ]),
           ]),
@@ -279,22 +255,61 @@ class _FilterSheetState extends State<FilterSheet> {
 /* ───────────── Request modal ───────────── */
 
 class RequestSheet extends StatefulWidget {
-  final Helper helper;
-  const RequestSheet({super.key, required this.helper});
+  final Technician technician;
+  final String categoryName;
+  const RequestSheet({super.key, required this.technician, this.categoryName = ''});
   @override
   State<RequestSheet> createState() => _RequestSheetState();
 }
 
 class _RequestSheetState extends State<RequestSheet> {
-  late String type = widget.helper.skills.first;
+  late String type = widget.technician.skills.isEmpty ? '' : widget.technician.skills.first;
   DateTime date = DateTime.now();
   String slot = 'صباحاً (8 - 12)';
+  bool sending = false;
   final note = TextEditingController();
 
   @override
   void dispose() {
     note.dispose();
     super.dispose();
+  }
+
+  /// بينشئ حجز في الـrepository (محلي أو Firestore حسب الربط).
+  Future<void> _submit() async {
+    if (sending) return;
+    final technician = widget.technician;
+    final repositories = AppRepositories.instance;
+    final user = repositories.currentUser;
+    setState(() => sending = true);
+    try {
+      await repositories.bookings.createBooking(
+        Booking(
+          id: '',
+          userId: user.id,
+          userName: user.name,
+          technicianId: technician.id,
+          technicianName: technician.name,
+          technicianPhotoUrl: technician.photoUrl,
+          categoryId: technician.categoryIds.isEmpty ? '' : technician.categoryIds.first,
+          categoryName: widget.categoryName,
+          serviceType: type,
+          description: note.text.trim(),
+          address: user.address,
+          timeSlot: slot,
+          estimatedPrice: technician.hourlyRate,
+          scheduledDate: date,
+        ),
+      );
+      if (!mounted) return;
+      Navigator.pop(context, true);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => sending = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('مقدرناش نرسل الطلب: $error'), behavior: SnackBarBehavior.floating),
+      );
+    }
   }
 
   Future<void> _pickDate() async {
@@ -309,7 +324,7 @@ class _RequestSheetState extends State<RequestSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final h = widget.helper;
+    final h = widget.technician;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: SafeArea(
@@ -322,7 +337,7 @@ class _RequestSheetState extends State<RequestSheet> {
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(color: kTint, borderRadius: BorderRadius.circular(12)),
-              child: Text('${h.name} • \$${h.price} / ساعة'),
+              child: Text('${h.name} • \$${h.hourlyRate.round()} / ساعة'),
             ),
             const SizedBox(height: 14),
             DropdownButtonFormField<String>(
@@ -356,9 +371,15 @@ class _RequestSheetState extends State<RequestSheet> {
               Expanded(
                 flex: 2,
                 child: FilledButton(
-                  onPressed: () => Navigator.pop(context, true),
+                  onPressed: sending ? null : _submit,
                   style: FilledButton.styleFrom(backgroundColor: kGreen),
-                  child: const Text('إرسال الطلب'),
+                  child: sending
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white),
+                        )
+                      : const Text('إرسال الطلب'),
                 ),
               ),
             ]),
@@ -372,8 +393,8 @@ class _RequestSheetState extends State<RequestSheet> {
 /* ───────────── Message modal ───────────── */
 
 class MessageSheet extends StatefulWidget {
-  final Helper helper;
-  const MessageSheet({super.key, required this.helper});
+  final Technician technician;
+  const MessageSheet({super.key, required this.technician});
   @override
   State<MessageSheet> createState() => _MessageSheetState();
 }
@@ -403,7 +424,7 @@ class _MessageSheetState extends State<MessageSheet> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(widget.helper.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            Text(widget.technician.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 12),
             ConstrainedBox(
               constraints: const BoxConstraints(maxHeight: 300),
