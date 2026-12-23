@@ -30,6 +30,21 @@ class ProviderProfileScreen extends StatelessWidget {
     this.reviews,
   });
 
+  /// مصدر التقييمات اللي البروفايل بيقرأ منه (نفسه اللي كارت التقييمات بيستخدمه).
+  Stream<List<ReviewModel>> _reviewsStream(Technician h) => reviews != null
+      ? Stream<List<ReviewModel>>.value(reviews!)
+      : AppRepositories.instance.technicians.watchReviews(h.id);
+
+  /// المتوسط والعدد بيتحسبوا من التقييمات نفسها، لأن rating وreviewsCount
+  /// على مستند الفني القواعد بتمنع العميل يعدّلهم. لو لسه مفيش تقييمات
+  /// بنرجع للحقول المخزّنة عشان البروفايل ما يبانش صفر.
+  (double, int) _ratingAndCount(Technician h, List<ReviewModel>? items) {
+    final list = items ?? const <ReviewModel>[];
+    if (list.isEmpty) return (h.rating, h.reviewsCount);
+    final total = list.fold<double>(0, (sum, review) => sum + review.rating);
+    return (total / list.length, list.length);
+  }
+
   Widget _card(String title, Widget child, {Widget? trailing}) => Container(
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 14),
         padding: const EdgeInsets.all(14),
@@ -163,10 +178,16 @@ class ProviderProfileScreen extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text('${h.headline} • ${h.tag}', style: const TextStyle(fontSize: 13, color: Colors.black54)),
                     const SizedBox(height: 4),
-                    Text.rich(TextSpan(children: [
-                      TextSpan(text: '★ ${h.rating.toStringAsFixed(1)} ', style: const TextStyle(color: Color(0xFFB7791F), fontWeight: FontWeight.bold)),
-                      TextSpan(text: '(${h.reviewsCount} تقييم)'),
-                    ]), style: const TextStyle(fontSize: 13)),
+                    StreamBuilder<List<ReviewModel>>(
+                      stream: _reviewsStream(h),
+                      builder: (context, snapshot) {
+                        final (rating, count) = _ratingAndCount(h, snapshot.data);
+                        return Text.rich(TextSpan(children: [
+                          TextSpan(text: '★ ${rating.toStringAsFixed(1)} ', style: const TextStyle(color: Color(0xFFB7791F), fontWeight: FontWeight.bold)),
+                          TextSpan(text: '($count تقييم)'),
+                        ]), style: const TextStyle(fontSize: 13));
+                      },
+                    ),
                   ]),
                 ),
                 Container(
@@ -224,7 +245,13 @@ class ProviderProfileScreen extends StatelessWidget {
 
           _card(
             'تقييمات الجيران',
-            trailing: Text('${h.reviewsCount} تقييم', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+            trailing: StreamBuilder<List<ReviewModel>>(
+              stream: _reviewsStream(h),
+              builder: (context, snapshot) {
+                final (_, count) = _ratingAndCount(h, snapshot.data);
+                return Text('$count تقييم', style: const TextStyle(fontSize: 12, color: Colors.black54));
+              },
+            ),
             reviews != null
                 ? _reviewsList(reviews!)
                 : StreamBuilder<List<ReviewModel>>(
