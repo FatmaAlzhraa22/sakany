@@ -94,7 +94,9 @@ class ProviderProfileScreen extends StatelessWidget {
         : h.workingHours;
 
     final currentUser = AppRepositories.instance.currentUser;
-    final canEdit = currentUser.technicianId != null && currentUser.technicianId == h.id;
+    // ملكية البروفايل بتيجي من ownerId، مش من users/{uid}.technicianId،
+    // لأن القواعد ما بتسمحش للعميل يكتب technicianId في مستند المستخدم.
+    final canEdit = h.ownerId.isNotEmpty && h.ownerId == currentUser.id;
 
     return Scaffold(
       appBar: AppBar(
