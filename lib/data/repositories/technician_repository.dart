@@ -56,9 +56,9 @@ class FirestoreTechnicianRepository implements TechnicianRepository {
     if (categoryId == null || categoryId.isEmpty) {
       return _technicians.orderBy('rating', descending: true);
     }
-    return _technicians
-        .where('categoryIds', arrayContains: categoryId)
-        .orderBy('rating', descending: true);
+    // من غير orderBy، عشان (categoryIds + rating) كانت محتاجة composite
+    // index والترتيب بقى في Dart جوه _map.
+    return _technicians.where('categoryIds', arrayContains: categoryId);
   }
 
   List<Technician> _map(
@@ -66,6 +66,11 @@ class FirestoreTechnicianRepository implements TechnicianRepository {
     required bool onlyAvailable,
   }) {
     final result = snapshot.docs.map(Technician.fromFirestore).toList();
+
+    // الترتيب في Dart مش بـorderBy: الأعلى تقييماً الأول.
+    // (rating نوعه double مش nullable، والقيمة الناقصة بتتقرأ صفر.)
+    result.sort((first, second) => second.rating.compareTo(first.rating));
+
     if (!onlyAvailable) return result;
     return result.where((technician) => technician.isAvailableToday).toList();
   }
@@ -134,10 +139,22 @@ class FirestoreTechnicianRepository implements TechnicianRepository {
   Stream<List<ReviewModel>> watchReviews(String technicianId) {
     return _reviews
         .where('technicianId', isEqualTo: technicianId)
-        .orderBy('createdAt', descending: true)
         .limit(50)
         .snapshots()
-        .map((snapshot) => snapshot.docs.map(ReviewModel.fromFirestore).toList());
+        .map((snapshot) {
+      // الترتيب في Dart مش بـorderBy (كان محتاج composite index على
+      // technicianId + createdAt). الأحدث الأول، واللي ملهاش تاريخ في الآخر.
+      final reviews = snapshot.docs.map(ReviewModel.fromFirestore).toList();
+      reviews.sort((first, second) {
+        final firstDate = first.createdAt;
+        final secondDate = second.createdAt;
+        if (firstDate == null && secondDate == null) return 0;
+        if (firstDate == null) return 1;
+        if (secondDate == null) return -1;
+        return secondDate.compareTo(firstDate);
+      });
+      return reviews;
+    });
   }
 
   @override
@@ -147,11 +164,16 @@ class FirestoreTechnicianRepository implements TechnicianRepository {
 
   @override
   Stream<List<ServiceCategory>> watchCategories() {
-    return _categories
-        .where('isActive', isEqualTo: true)
-        .orderBy('sortOrder')
-        .snapshots()
-        .map((snapshot) =>
-            snapshot.docs.map(ServiceCategory.fromFirestore).toList());
+    // من غير orderBy (كان محتاج composite index على isActive + sortOrder)،
+    // والترتيب بقى في Dart حسب sortOrder.
+    return _categories.where('isActive', isEqualTo: true).snapshots().map(
+      (snapshot) {
+        final categories =
+            snapshot.docs.map(ServiceCategory.fromFirestore).toList();
+        categories.sort(
+            (first, second) => first.sortOrder.compareTo(second.sortOrder));
+        return categories;
+      },
+    );
   }
 }
