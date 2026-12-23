@@ -1,12 +1,54 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/widgets/app_image.dart';
 import '../core/widgets/app_top_bar.dart';
+import '../core/widgets/search_field.dart';
+import '../data/models/apartment_model.dart';
+import '../logic/cubits/apartment_cubit.dart';
 
-class PropertyListingScreen extends StatelessWidget {
+/// قايمة الشقق: البيانات من Firestore عن طريق ApartmentCubit.
+class PropertyListingScreen extends StatefulWidget {
   const PropertyListingScreen({super.key});
 
+  @override
+  State<PropertyListingScreen> createState() => _PropertyListingScreenState();
+}
+
+class _PropertyListingScreenState extends State<PropertyListingScreen> {
   static const green = Color(0xFF176047);
+
+  String _query = '';
+  bool _availableOnly = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // أول مرة الشاشة تفتح، بنجيب الشقق من Firestore.
+    final cubit = context.read<ApartmentCubit>();
+    if (cubit.state is ApartmentInitial) {
+      cubit.fetchApartments();
+    }
+  }
+
+  /// فلترة البحث (الاسم / المدينة / العنوان) والفلتر المختار.
+  List<ApartmentModel> _visible(List<ApartmentModel> apartments) {
+    final query = _query.trim().toLowerCase();
+
+    return apartments.where((apartment) {
+      if (_availableOnly && !apartment.isAvailable) return false;
+      if (query.isEmpty) return true;
+
+      return apartment.title.toLowerCase().contains(query) ||
+          apartment.city.toLowerCase().contains(query) ||
+          apartment.address.toLowerCase().contains(query);
+    }).toList();
+  }
+
+  void _openDetails(ApartmentModel apartment) {
+    context.push('/apartment', extra: apartment);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -14,11 +56,13 @@ class PropertyListingScreen extends StatelessWidget {
       children: [
         const AppTopBar(title: 'الشقق والعقارات', showBack: false),
         Expanded(
-          child: SingleChildScrollView(
-            // 100 تحت عشان الـ bottom nav العايم
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          child: RefreshIndicator(
+            color: green,
+            onRefresh: () => context.read<ApartmentCubit>().fetchApartments(),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              // 100 تحت عشان الـ bottom nav العايم
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
               children: [
                 const Text(
                   'ابحث عن شقتك',
@@ -35,81 +79,98 @@ class PropertyListingScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 20),
 
-                TextField(
-                  decoration: InputDecoration(
-                    hintText: 'ابحث باسم المنطقة أو المدينة',
-                    prefixIcon: const Icon(Icons.search, color: green),
-                    filled: true,
-                    fillColor: Colors.white,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
+                SearchField(
+                  hint: 'ابحث باسم المنطقة أو المدينة',
+                  onChanged: (value) => setState(() => _query = value),
                 ),
 
                 const SizedBox(height: 15),
 
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                Row(
                   children: [
-                    filterChip('كل الشقق', true),
-                    filterChip('للإيجار', false),
-                    filterChip('للتمليك', false),
-                    filterChip('مفروشة', false),
+                    _filterChip(
+                      'كل الشقق',
+                      selected: !_availableOnly,
+                      onTap: () => setState(() => _availableOnly = false),
+                    ),
+                    const SizedBox(width: 8),
+                    _filterChip(
+                      'متاحة الآن',
+                      selected: _availableOnly,
+                      onTap: () => setState(() => _availableOnly = true),
+                    ),
                   ],
                 ),
 
                 const SizedBox(height: 25),
 
-                const Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'العقارات المتاحة',
-                      style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    Text(
-                      '3 شقق',
-                      style: TextStyle(color: Colors.grey),
-                    ),
-                  ],
-                ),
+                BlocBuilder<ApartmentCubit, ApartmentState>(
+                  builder: (context, state) {
+                    if (state is ApartmentLoading || state is ApartmentInitial) {
+                      return const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 70),
+                        child: Center(
+                          child: CircularProgressIndicator(color: green),
+                        ),
+                      );
+                    }
 
-                const SizedBox(height: 15),
+                    if (state is ApartmentError) {
+                      return _message(
+                        icon: Icons.cloud_off_rounded,
+                        title: 'مقدرناش نجيب الشقق',
+                        body: state.message,
+                        onRetry: () =>
+                            context.read<ApartmentCubit>().fetchApartments(),
+                      );
+                    }
 
-                propertyCard(
-                  context: context,
-                  image: 'assets/images/apartment1.jpg',
-                  title: 'شقة عصرية بتصميم أنيق',
-                  location: 'وسط المدينة',
-                  price: '5,000',
-                  area: '120 م²',
-                  rooms: '3 غرف',
-                ),
+                    final all = state is ApartmentsLoaded
+                        ? state.apartments
+                        : const <ApartmentModel>[];
 
-                propertyCard(
-                  context: context,
-                  image: 'assets/images/apartment2.jpg',
-                  title: 'استوديو بلمسات بسيطة',
-                  location: 'الحي الهادئ',
-                  price: '3,500',
-                  area: '85 م²',
-                  rooms: 'غرفتين',
-                ),
+                    if (all.isEmpty) {
+                      return _message(
+                        icon: Icons.home_work_outlined,
+                        title: 'مفيش شقق معروضة دلوقتي',
+                        body: 'أول ما حد يضيف شقة هتظهر هنا.',
+                      );
+                    }
 
-                propertyCard(
-                  context: context,
-                  image: 'assets/images/apartment1.jpg',
-                  title: 'شقة بإطلالة مميزة',
-                  location: 'منطقة سكنية',
-                  price: '6,000',
-                  area: '140 م²',
-                  rooms: '3 غرف',
+                    final apartments = _visible(all);
+                    if (apartments.isEmpty) {
+                      return _message(
+                        icon: Icons.search_off_rounded,
+                        title: 'مفيش نتيجة للبحث',
+                        body: 'جرّبي اسم منطقة تاني، أو اختاري «كل الشقق».',
+                      );
+                    }
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              'العقارات المتاحة',
+                              style: TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Text(
+                              '${apartments.length} شقق',
+                              style: const TextStyle(color: Colors.grey),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 15),
+                        for (final apartment in apartments)
+                          _propertyCard(context, apartment),
+                      ],
+                    );
+                  },
                 ),
               ],
             ),
@@ -119,11 +180,15 @@ class PropertyListingScreen extends StatelessWidget {
     );
   }
 
-  static Widget filterChip(String title, bool selected) {
+  Widget _filterChip(
+    String title, {
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
     return FilterChip(
       label: Text(title),
       selected: selected,
-      onSelected: (_) {},
+      onSelected: (_) => onTap(),
       selectedColor: const Color(0xFFDCECE2),
       checkmarkColor: green,
       labelStyle: TextStyle(
@@ -135,15 +200,11 @@ class PropertyListingScreen extends StatelessWidget {
     );
   }
 
-  static Widget propertyCard({
-    required BuildContext context,
-    required String image,
-    required String title,
-    required String location,
-    required String price,
-    required String area,
-    required String rooms,
-  }) {
+  Widget _propertyCard(BuildContext context, ApartmentModel apartment) {
+    final location = [apartment.city, apartment.address]
+        .where((part) => part.trim().isNotEmpty)
+        .join(' - ');
+
     return Container(
       margin: const EdgeInsets.only(bottom: 20),
       decoration: BoxDecoration(
@@ -156,26 +217,11 @@ class PropertyListingScreen extends StatelessWidget {
         children: [
           Stack(
             children: [
-              ClipRRect(
+              AppImage(
+                path: apartment.images.isEmpty ? null : apartment.images.first,
+                height: 190,
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(18),
-                ),
-                child: Image.asset(
-                  image,
-                  width: double.infinity,
-                  height: 190,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Container(
-                    width: double.infinity,
-                    height: 190,
-                    alignment: Alignment.center,
-                    color: const Color(0xFFEAF1E5),
-                    child: const Icon(
-                      Icons.home,
-                      size: 55,
-                      color: green,
-                    ),
-                  ),
                 ),
               ),
 
@@ -204,12 +250,14 @@ class PropertyListingScreen extends StatelessWidget {
                     vertical: 7,
                   ),
                   decoration: BoxDecoration(
-                    color: green,
+                    color: apartment.isAvailable
+                        ? green
+                        : const Color(0xFF8A8A8A),
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: const Text(
-                    'متاحة الآن',
-                    style: TextStyle(
+                  child: Text(
+                    apartment.isAvailable ? 'متاحة الآن' : 'مش متاحة',
+                    style: const TextStyle(
                       color: Colors.white,
                       fontSize: 11,
                     ),
@@ -225,7 +273,7 @@ class PropertyListingScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  title,
+                  apartment.title.isEmpty ? 'شقة للايجار' : apartment.title,
                   style: const TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.bold,
@@ -234,7 +282,7 @@ class PropertyListingScreen extends StatelessWidget {
                 const SizedBox(height: 7),
 
                 Text(
-                  '📍 $location',
+                  location.isEmpty ? '📍 أسوان' : '📍 $location',
                   style: const TextStyle(
                     color: Colors.grey,
                     fontSize: 12,
@@ -245,21 +293,26 @@ class PropertyListingScreen extends StatelessWidget {
 
                 Row(
                   children: [
-                    const Icon(
-                      Icons.square_foot,
-                      size: 17,
-                      color: green,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(area),
-                    const SizedBox(width: 15),
-                    const Icon(
-                      Icons.bed_outlined,
-                      size: 17,
-                      color: green,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(rooms),
+                    if (apartment.bedrooms > 0) ...[
+                      const Icon(
+                        Icons.bed_outlined,
+                        size: 17,
+                        color: green,
+                      ),
+                      const SizedBox(width: 4),
+                      Text('${apartment.bedrooms} غرف'),
+                    ],
+                    if (apartment.bedrooms > 0 && apartment.bathrooms > 0)
+                      const SizedBox(width: 15),
+                    if (apartment.bathrooms > 0) ...[
+                      const Icon(
+                        Icons.bathtub_outlined,
+                        size: 17,
+                        color: green,
+                      ),
+                      const SizedBox(width: 4),
+                      Text('${apartment.bathrooms} حمام'),
+                    ],
                   ],
                 ),
 
@@ -269,7 +322,7 @@ class PropertyListingScreen extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      '$price جنيه / شهر',
+                      '${money(apartment.price)} جنيه / شهر',
                       style: const TextStyle(
                         color: green,
                         fontWeight: FontWeight.bold,
@@ -278,9 +331,7 @@ class PropertyListingScreen extends StatelessWidget {
                     ),
 
                     ElevatedButton(
-                      onPressed: () {
-                        context.push('/apartment');
-                      },
+                      onPressed: () => _openDetails(apartment),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: green,
                         foregroundColor: Colors.white,
@@ -299,4 +350,59 @@ class PropertyListingScreen extends StatelessWidget {
       ),
     );
   }
+
+  Widget _message({
+    required IconData icon,
+    required String title,
+    required String body,
+    VoidCallback? onRetry,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 50, horizontal: 20),
+      child: Column(
+        children: [
+          Icon(icon, size: 54, color: green),
+          const SizedBox(height: 16),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            body,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.grey, height: 1.6),
+          ),
+          if (onRetry != null) ...[
+            const SizedBox(height: 16),
+            TextButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh_rounded, color: green),
+              label: const Text(
+                'جرّبي تاني',
+                style: TextStyle(color: green, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// 5000 -> 5,000 (من غير أي package زيادة).
+String money(num value) {
+  final digits = value.round().abs().toString();
+  final buffer = StringBuffer();
+
+  for (var i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) buffer.write(',');
+    buffer.write(digits[i]);
+  }
+
+  return value < 0 ? '-$buffer' : buffer.toString();
 }
