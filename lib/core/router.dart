@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import 'widgets/app_bottom_nav.dart';
+import '../data/models/apartment_model.dart';
 import '../data/repositories/auth_repository.dart';
 import '../logic/cubits/auth_cubit.dart';
 import '../features/auth/login_screen.dart';
@@ -71,7 +72,12 @@ GoRouter createRouter({
       GoRoute(path: '/book', builder: (_, __) => const BookServiceScreen()),
       GoRoute(
         path: '/apartment',
-        builder: (_, __) => const ApartmentDetailsScreen(),
+        // الشقة بتتبعت من القايمة في الـextra.
+        builder: (_, state) => ApartmentDetailsScreen(
+          apartment: state.extra is ApartmentModel
+              ? state.extra as ApartmentModel
+              : null,
+        ),
       ),
       GoRoute(path: '/chat', builder: (_, __) => const ChatScreen()),
       GoRoute(path: '/rate', builder: (_, __) => const ServiceRatingScreen()),
