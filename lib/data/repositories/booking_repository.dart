@@ -32,34 +32,48 @@ class FirestoreBookingRepository implements BookingRepository {
   CollectionReference<Map<String, dynamic>> get _bookings =>
       _db.collection('bookings');
 
+  /// الترتيب في Dart مش بـorderBy، عشان الحجوزات القديمة اللي معندهاش
+  /// createdAt تفضل ظاهرة، وكمان من غير ما نحتاج composite index
+  /// (userId/technicianId + createdAt). الأحدث الأول، واللي ملهاش تاريخ في الآخر.
+  List<RequestModel> _newestFirst(List<RequestModel> bookings) {
+    bookings.sort((first, second) {
+      final firstDate = first.createdAt;
+      final secondDate = second.createdAt;
+      if (firstDate == null && secondDate == null) return 0;
+      if (firstDate == null) return 1;
+      if (secondDate == null) return -1;
+      return secondDate.compareTo(firstDate);
+    });
+    return bookings;
+  }
+
   @override
   Stream<List<RequestModel>> watchMyBookings(String userId) {
     return _bookings
         .where('userId', isEqualTo: userId)
-        .orderBy('createdAt', descending: true)
         .limit(50)
         .snapshots()
-        .map((snapshot) => snapshot.docs.map(RequestModel.fromFirestore).toList());
+        .map((snapshot) => _newestFirst(
+            snapshot.docs.map(RequestModel.fromFirestore).toList()));
   }
 
   @override
   Future<List<RequestModel>> getMyBookings(String userId) async {
     final snapshot = await _bookings
         .where('userId', isEqualTo: userId)
-        .orderBy('createdAt', descending: true)
         .limit(50)
         .get();
-    return snapshot.docs.map(RequestModel.fromFirestore).toList();
+    return _newestFirst(snapshot.docs.map(RequestModel.fromFirestore).toList());
   }
 
   @override
   Stream<List<RequestModel>> watchTechnicianBookings(String technicianId) {
     return _bookings
         .where('technicianId', isEqualTo: technicianId)
-        .orderBy('createdAt', descending: true)
         .limit(50)
         .snapshots()
-        .map((snapshot) => snapshot.docs.map(RequestModel.fromFirestore).toList());
+        .map((snapshot) => _newestFirst(
+            snapshot.docs.map(RequestModel.fromFirestore).toList()));
   }
 
   @override
