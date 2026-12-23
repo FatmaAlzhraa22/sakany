@@ -109,6 +109,16 @@ class MockTechnicianRepository implements TechnicianRepository {
   }
 
   @override
+  Future<String> createProfile(Technician technician) async {
+    final id = technician.id.isEmpty
+        ? 'tech_${_technicians.length + 1}'
+        : technician.id;
+    _technicians.add(technician);
+    _technicianChanges.add(null);
+    return id;
+  }
+
+  @override
   Future<void> updateProfile(Technician technician) async {
     final index = _technicians.indexWhere((item) => item.id == technician.id);
     if (index < 0) {
