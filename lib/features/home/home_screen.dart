@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -8,6 +9,8 @@ import '../../core/widgets/app_chip.dart';
 import '../../core/widgets/primary_button.dart';
 import '../../core/widgets/rating_badge.dart';
 import '../../core/widgets/search_field.dart';
+import '../../data/app_repositories.dart';
+import '../../logic/cubits/auth_cubit.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -16,7 +19,7 @@ class HomeScreen extends StatelessWidget {
     ('السباكة', Icons.water_drop_outlined, 24, '/help/plumbing'),
     ('الكهرباء', Icons.bolt_outlined, 32, '/help/electricity'),
     ('النجارة', Icons.handyman_outlined, 18, '/help/carpentry'),
-    ('التوصيل', Icons.delivery_dining_outlined, 40, null), // مفيش شاشة لسه
+    ('التوصيل', Icons.delivery_dining_outlined, 40, '/delivery'),
   ];
 
   @override
@@ -27,7 +30,24 @@ class HomeScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          Text('صباح الخير يا سارة 👋', style: textTheme.headlineMedium),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'أهلاً ${AppRepositories.instance.currentUser.name}',
+                  style: textTheme.headlineMedium,
+                ),
+              ),
+              IconButton(
+                tooltip: 'تسجيل الخروج',
+                icon: const Icon(
+                  Icons.logout_rounded,
+                  color: AppColors.textMuted,
+                ),
+                onPressed: () => context.read<AuthCubit>().signOut(),
+              ),
+            ],
+          ),
           const SizedBox(height: 4),
           Text('جيرانك دايماً جنبك', style: textTheme.bodySmall),
           const SizedBox(height: 16),
