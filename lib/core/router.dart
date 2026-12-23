@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import 'widgets/app_bottom_nav.dart';
 import '../data/models/apartment_model.dart';
+import '../data/models/request_model.dart';
 import '../data/repositories/auth_repository.dart';
 import '../logic/cubits/auth_cubit.dart';
 import '../features/auth/login_screen.dart';
@@ -80,7 +81,15 @@ GoRouter createRouter({
         ),
       ),
       GoRoute(path: '/chat', builder: (_, __) => const ChatScreen()),
-      GoRoute(path: '/rate', builder: (_, __) => const ServiceRatingScreen()),
+      GoRoute(
+        path: '/rate',
+        // التقييم محتاج الحجز المكتمل (bookingId) عشان يتحفظ صح.
+        builder: (_, state) => ServiceRatingScreen(
+          booking: state.extra is RequestModel
+              ? state.extra as RequestModel
+              : null,
+        ),
+      ),
       GoRoute(
         path: '/delivery',
         builder: (_, __) => const DeliveryListScreen(),
