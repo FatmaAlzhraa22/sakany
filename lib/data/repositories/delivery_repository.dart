@@ -29,25 +29,39 @@ class FirestoreDeliveryRepository implements DeliveryRepository {
   CollectionReference<Map<String, dynamic>> get _deliveries =>
       _db.collection('deliveryRequests');
 
+  /// الترتيب في Dart مش بـorderBy، عشان الطلبات القديمة اللي معندهاش
+  /// createdAt تفضل ظاهرة، وكمان من غير ما نحتاج composite index
+  /// (userId + createdAt). الأحدث الأول، واللي ملهاش تاريخ في الآخر.
+  List<DeliveryRequest> _newestFirst(List<DeliveryRequest> deliveries) {
+    deliveries.sort((first, second) {
+      final firstDate = first.createdAt;
+      final secondDate = second.createdAt;
+      if (firstDate == null && secondDate == null) return 0;
+      if (firstDate == null) return 1;
+      if (secondDate == null) return -1;
+      return secondDate.compareTo(firstDate);
+    });
+    return deliveries;
+  }
+
   @override
   Stream<List<DeliveryRequest>> watchMyDeliveries(String userId) {
     return _deliveries
         .where('userId', isEqualTo: userId)
-        .orderBy('createdAt', descending: true)
         .limit(50)
         .snapshots()
-        .map((snapshot) =>
-            snapshot.docs.map(DeliveryRequest.fromFirestore).toList());
+        .map((snapshot) => _newestFirst(
+            snapshot.docs.map(DeliveryRequest.fromFirestore).toList()));
   }
 
   @override
   Future<List<DeliveryRequest>> getMyDeliveries(String userId) async {
     final snapshot = await _deliveries
         .where('userId', isEqualTo: userId)
-        .orderBy('createdAt', descending: true)
         .limit(50)
         .get();
-    return snapshot.docs.map(DeliveryRequest.fromFirestore).toList();
+    return _newestFirst(
+        snapshot.docs.map(DeliveryRequest.fromFirestore).toList());
   }
 
   @override
