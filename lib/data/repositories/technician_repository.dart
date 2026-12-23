@@ -23,6 +23,9 @@ abstract class TechnicianRepository {
   /// بروفايل الفني بتاع المستخدم المسجّل (ownerId == uid)، لو عنده بروفايل.
   Future<Technician?> getTechnicianByOwner(String ownerId);
 
+  /// إنشاء بروفايل فني جديد لصاحب الحساب (ownerId = uid)، ويرجّع الـid.
+  Future<String> createProfile(Technician technician);
+
   /// الفني بيعدّل بروفايله (نبذة، خدمات، سعر، صورة، مواعيد).
   Future<void> updateProfile(Technician technician);
 
@@ -106,6 +109,15 @@ class FirestoreTechnicianRepository implements TechnicianRepository {
         .get();
     if (snapshot.docs.isEmpty) return null;
     return Technician.fromFirestore(snapshot.docs.first);
+  }
+
+  @override
+  Future<String> createProfile(Technician technician) async {
+    final data = technician.toFirestore();
+    // تاريخ الإنشاء بيتحسب على السيرفر، والتعديل بياخد updatedAt لوحده.
+    data['createdAt'] = FieldValue.serverTimestamp();
+    final ref = await _technicians.add(data);
+    return ref.id;
   }
 
   @override
