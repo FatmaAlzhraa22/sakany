@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -8,10 +9,18 @@ import '../../core/widgets/app_top_bar.dart';
 import '../../core/widgets/helper_avatar.dart';
 import '../../core/widgets/primary_button.dart';
 import '../../core/widgets/status_pill.dart';
+import '../../data/app_repositories.dart';
+import '../../data/models/request_model.dart';
+import '../../data/models/review_model.dart';
+import '../../logic/cubits/review_cubit.dart';
 
 /// شاشة "تقييم المساعدة" (Service Rating)
 class ServiceRatingScreen extends StatefulWidget {
-  const ServiceRatingScreen({super.key});
+  const ServiceRatingScreen({super.key, this.booking});
+
+  /// الحجز المكتمل اللي بنقيّمه. لازم يتعدّى من شاشة "طلباتي"،
+  /// لأن القواعد بتسمح بتقييم بيتبني على bookingId مكتمل وبيخص المستخدم نفسه.
+  final RequestModel? booking;
 
   @override
   State<ServiceRatingScreen> createState() => _ServiceRatingScreenState();
@@ -53,17 +62,52 @@ class _ServiceRatingScreenState extends State<ServiceRatingScreen> {
     super.dispose();
   }
 
+  /// التقييم بيتحفظ بس لو معانا حجز مكتمل (شرط القواعد في reviews).
+  bool get _canRate =>
+      widget.booking != null &&
+      widget.booking!.status == BookingStatus.completed;
+
   Future<void> _submit() async {
+    final booking = widget.booking;
+    if (booking == null || booking.status != BookingStatus.completed) return;
+
     setState(() => _sending = true);
-    // TODO: ابعتي التقييم للباك إند:
-    // _rating, _selectedTags.map((i) => _tags[i]), _review.text, _tips[_tipIndex]
-    await Future.delayed(const Duration(milliseconds: 800));
+
+    final user = AppRepositories.instance.currentUser;
+    final tags = (_selectedTags.toList()..sort())
+        .map((index) => _tags[index])
+        .toList();
+    final comment = <String>[
+      if (tags.isNotEmpty) tags.join('، '),
+      if (_review.text.trim().isNotEmpty) _review.text.trim(),
+    ].join(' — ');
+
+    // الحقول اللي القواعد بتتحقق منها: userId بتاع صاحب الحجز،
+    // rating من 1 لـ5، وbookingId لحجز مكتمل بيخصه.
+    final review = ReviewModel(
+      id: '',
+      technicianId: booking.technicianId,
+      bookingId: booking.id,
+      userId: user.id,
+      userName: user.name,
+      rating: _rating.toDouble(),
+      comment: comment,
+    );
+
+    final cubit = context.read<ReviewCubit>();
+    await cubit.addReview(review);
     if (!mounted) return;
     setState(() => _sending = false);
+
+    final failed = cubit.state is ReviewError;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('شكراً على تقييمك')),
+      SnackBar(
+        content: Text(failed
+            ? 'مقدرناش نحفظ التقييم. جرّبي تاني.'
+            : 'شكراً على تقييمك'),
+      ),
     );
-    context.go('/requests');
+    if (!failed) context.go('/requests');
   }
 
   @override
@@ -100,8 +144,17 @@ class _ServiceRatingScreenState extends State<ServiceRatingScreen> {
                 icon: Icons.send_rounded,
                 iconAtEnd: true,
                 loading: _sending,
-                onPressed: _submit,
+                onPressed: _canRate ? _submit : null,
               ),
+              if (!_canRate)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text(
+                    'التقييم بيتفتح من طلب مكتمل في "طلباتي". مفيش طلب مكتمل لتقييمه دلوقتي.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                  ),
+                ),
               TextButton(
                 onPressed: () => context.go('/requests'),
                 child: const Text('تخطي الآن',
@@ -117,28 +170,43 @@ class _ServiceRatingScreenState extends State<ServiceRatingScreen> {
 
   // ───────── ملخص الطلب المكتمل ─────────
   Widget _buildSummary(TextTheme textTheme) {
+    final booking = widget.booking;
+    final technicianName =
+        (booking == null || booking.technicianName.isEmpty)
+            ? 'الفني'
+            : booking.technicianName;
+    final serviceLine = booking == null
+        ? ''
+        : [
+            if (booking.categoryName.isNotEmpty) booking.categoryName,
+            if (booking.serviceType.isNotEmpty) booking.serviceType,
+          ].join(' • ');
+    final price = (booking?.estimatedPrice ?? 0).round();
+    final reference = booking?.id ?? '';
+
     return AppCard(
       child: Column(
         children: [
           Row(
             children: [
-              const HelperAvatar(radius: 26),
+              HelperAvatar(radius: 26, imageAsset: booking?.technicianPhotoUrl),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('طارق منصور', style: textTheme.titleMedium),
-                    const SizedBox(height: 2),
-                    Text('مساعدة في السباكة • إصلاح تسريب المطبخ',
-                        style: textTheme.bodySmall),
+                    Text(technicianName, style: textTheme.titleMedium),
+                    if (serviceLine.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(serviceLine, style: textTheme.bodySmall),
+                    ],
                   ],
                 ),
               ),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text('\$70.00',
+                  Text('\$$price.00',
                       style: textTheme.titleMedium
                           ?.copyWith(color: AppColors.primary)),
                   Text('إجمالي', style: textTheme.bodySmall),
@@ -150,11 +218,17 @@ class _ServiceRatingScreenState extends State<ServiceRatingScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const StatusPill(
-                label: 'اكتملت اليوم',
-                icon: Icons.check_circle_outline_rounded,
+              StatusPill(
+                label: _canRate ? 'اكتملت' : 'مش مكتمل',
+                icon: _canRate
+                    ? Icons.check_circle_outline_rounded
+                    : Icons.schedule_rounded,
               ),
-              Text('طلب رقم #85208', style: textTheme.bodySmall),
+              if (reference.isNotEmpty)
+                Text(
+                  'طلب رقم #${reference.length > 8 ? reference.substring(0, 8) : reference}',
+                  style: textTheme.bodySmall,
+                ),
             ],
           ),
         ],
@@ -168,7 +242,11 @@ class _ServiceRatingScreenState extends State<ServiceRatingScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       child: Column(
         children: [
-          const StatusPill(label: 'مساعد سباكة'),
+          StatusPill(
+            label: widget.booking?.categoryName.isNotEmpty ?? false
+                ? 'مساعدة ${widget.booking!.categoryName}'
+                : 'تقييم المساعدة',
+          ),
           const SizedBox(height: 12),
           Text('كانت تجربتك إزاي؟', style: textTheme.titleLarge),
           const SizedBox(height: 4),
