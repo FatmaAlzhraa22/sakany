@@ -71,7 +71,9 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                 return _placeholder(
                   textTheme,
                   'مقدرناش نحمّل طلباتك',
-                  snapshot.error.toString(),
+                  'لو دي أول مرة، قاعدة البيانات ممكن تكون محتاجة فهرس (index) '
+                  'للطلب ده. افتح الـConsole وهتلاقي لينك جاهز لإنشائه.',
+                  details: snapshot.error.toString(),
                 );
               }
               if (!snapshot.hasData) {
@@ -129,7 +131,13 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     );
   }
 
-  Widget _placeholder(TextTheme textTheme, String title, String body) => Padding(
+  Widget _placeholder(
+    TextTheme textTheme,
+    String title,
+    String body, {
+    String? details,
+  }) =>
+      Padding(
         padding: const EdgeInsets.all(24),
         child: Center(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -138,6 +146,14 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
             Text(title, style: textTheme.titleMedium),
             const SizedBox(height: 4),
             Text(body, textAlign: TextAlign.center, style: textTheme.bodySmall),
+            if (details != null) ...[
+              const SizedBox(height: 12),
+              SelectableText(
+                details,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+              ),
+            ],
           ]),
         ),
       );
