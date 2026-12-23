@@ -12,6 +12,9 @@ import '../../core/widgets/status_pill.dart';
 import '../../data/app_repositories.dart';
 import '../../data/models/request_model.dart';
 import '../delivery/delivery_list_screen.dart';
+import '../my_apartments_screen.dart';
+import '../provider/technician_requests_screen.dart';
+import '../../data/models/user_model.dart';
 
 enum _StepState { done, upcoming, waiting }
 
@@ -96,6 +99,38 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                     ],
                   ),
                   const SizedBox(height: 12),
+                  // منطقة المستخدم: إعلاناته لو صاحب عقار، وشغله لو فني.
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _entry(
+                        icon: Icons.home_work_outlined,
+                        label: 'إعلاناتي',
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const MyApartmentsScreen(),
+                          ),
+                        ),
+                      ),
+                      if (AppRepositories.instance.currentUser.role ==
+                          UserRole.technician)
+                        _entry(
+                          icon: Icons.handyman_outlined,
+                          label: 'شغل الفني',
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  const TechnicianRequestsScreen(),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
                   _DeliveryEntry(
                     onTap: () => Navigator.push(
                       context,
@@ -128,6 +163,24 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _entry({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return ActionChip(
+      avatar: Icon(icon, size: 18, color: AppColors.primary),
+      label: Text(label),
+      onPressed: onTap,
+      backgroundColor: Colors.white,
+      side: const BorderSide(color: AppColors.border),
+      labelStyle: const TextStyle(
+        fontWeight: FontWeight.w700,
+        color: AppColors.textDark,
+      ),
     );
   }
 
