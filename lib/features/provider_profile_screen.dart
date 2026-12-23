@@ -4,6 +4,7 @@ import '../data/app_repositories.dart';
 import '../data/models/review_model.dart';
 import '../data/models/technician.dart';
 import 'provider/provider_profile_edit_screen.dart';
+import 'provider/technician_requests_screen.dart';
 import '../shared/help_common.dart';
 
 /// الملف الشخصي لمقدم الخدمة.
@@ -102,6 +103,17 @@ class ProviderProfileScreen extends StatelessWidget {
         leading: const BackButton(),
         title: const Text('الملف الشخصي لمقدم الخدمة', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         actions: [
+          if (canEdit)
+            IconButton(
+              tooltip: 'الطلبات الجاية',
+              icon: const Icon(Icons.assignment_outlined),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => TechnicianRequestsScreen(technician: h),
+                ),
+              ),
+            ),
           if (canEdit)
             IconButton(
               tooltip: 'تعديل بروفايلي',
