@@ -110,6 +110,14 @@ class AppRepositories {
     }
   }
 
+  /// يعيد بناء الـrepositories على أساس المستخدم الحالي.
+  /// بيتنادى بعد تسجيل الدخول أو الخروج، عشان التطبيق مايفضلش على
+  /// البيانات المحلية اللي اتبنت وقت التشغيل وهو مش مسجّل.
+  static Future<AppRepositories> refresh() async {
+    _instance = null;
+    return init();
+  }
+
   /// وضع البيانات المحلية (بيانات جاهزة للتجربة قبل الربط).
   static AppRepositories mock() {
     return _instance = AppRepositories(
