@@ -6,6 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'core/router.dart';
 import 'core/theme/app_theme.dart';
 import 'data/app_repositories.dart';
+import 'data/favorites.dart';
 import 'data/repositories/apartment_repository.dart';
 import 'data/repositories/message_repository.dart';
 import 'firebase_options.dart';
@@ -26,6 +27,7 @@ Future<void> main() async {
   // نقطة واحدة لكل الـrepositories: Firestore لو فيه مستخدم مسجّل،
   // وإلا بيانات محلية عشان التطبيق يفضل شغال.
   await AppRepositories.init();
+  await Favorites.load();
 
   runApp(const SakaniApp());
 }
@@ -40,7 +42,7 @@ class SakaniApp extends StatelessWidget {
     return MultiRepositoryProvider(
       providers: [
         RepositoryProvider<ApartmentRepository>(
-          create: (_) => ApartmentRepository(),
+          create: (_) => repositories.apartments,
         ),
         RepositoryProvider<MessageRepository>(
           create: (_) => MessageRepository(),
@@ -50,7 +52,8 @@ class SakaniApp extends StatelessWidget {
         providers: [
           BlocProvider(create: (_) => UserCubit(repositories.users)),
           BlocProvider(
-            create: (context) => ApartmentCubit(context.read<ApartmentRepository>()),
+            create: (context) =>
+                ApartmentCubit(context.read<ApartmentRepository>()),
           ),
           BlocProvider(create: (_) => RequestCubit(repositories.bookings)),
           BlocProvider(

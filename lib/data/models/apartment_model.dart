@@ -1,4 +1,3 @@
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class ApartmentModel {
@@ -11,7 +10,13 @@ class ApartmentModel {
   final double price;
   final int bedrooms;
   final int bathrooms;
+  final int area;
   final List<String> images;
+  final List<String> features;
+
+  /// 'rent' أو 'sale'
+  final String type;
+  final bool isFurnished;
   final bool isAvailable;
   final DateTime? createdAt;
 
@@ -26,14 +31,17 @@ class ApartmentModel {
     required this.bedrooms,
     required this.bathrooms,
     required this.images,
+    this.area = 0,
+    this.features = const [],
+    this.type = 'rent',
+    this.isFurnished = false,
     this.isAvailable = true,
     this.createdAt,
   });
 
-  factory ApartmentModel.fromMap(
-    Map<String, dynamic> map,
-    String documentId,
-  ) {
+  bool get isForSale => type == 'sale';
+
+  factory ApartmentModel.fromMap(Map<String, dynamic> map, String documentId) {
     final date = map['createdAt'];
 
     return ApartmentModel(
@@ -46,7 +54,11 @@ class ApartmentModel {
       price: (map['price'] as num?)?.toDouble() ?? 0.0,
       bedrooms: (map['bedrooms'] as num?)?.toInt() ?? 0,
       bathrooms: (map['bathrooms'] as num?)?.toInt() ?? 0,
+      area: (map['area'] as num?)?.toInt() ?? 0,
       images: List<String>.from(map['images'] ?? []),
+      features: List<String>.from(map['features'] ?? []),
+      type: map['type'] ?? 'rent',
+      isFurnished: map['isFurnished'] ?? false,
       isAvailable: map['isAvailable'] ?? true,
       createdAt: date is Timestamp
           ? date.toDate()
@@ -66,7 +78,11 @@ class ApartmentModel {
       'price': price,
       'bedrooms': bedrooms,
       'bathrooms': bathrooms,
+      'area': area,
       'images': images,
+      'features': features,
+      'type': type,
+      'isFurnished': isFurnished,
       'isAvailable': isAvailable,
       'createdAt': createdAt,
     };

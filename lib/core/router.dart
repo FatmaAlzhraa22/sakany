@@ -1,8 +1,8 @@
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import 'widgets/app_bottom_nav.dart';
+import '../data/models/apartment_model.dart';
 import '../features/auth/login_screen.dart';
 import '../features/auth/signup_screen.dart';
 import '../features/auth/forgot_password_screen.dart';
@@ -41,7 +41,11 @@ final router = GoRouter(
     GoRoute(path: '/book', builder: (_, __) => const BookServiceScreen()),
     GoRoute(
       path: '/apartment',
-      builder: (_, __) => const ApartmentDetailsScreen(),
+      // لو اتفتحت من غير شقة مختارة نرجع للقايمة
+      redirect: (_, state) =>
+          state.extra is ApartmentModel ? null : '/apartments',
+      builder: (_, state) =>
+          ApartmentDetailsScreen(apartment: state.extra! as ApartmentModel),
     ),
     GoRoute(path: '/chat', builder: (_, __) => const ChatScreen()),
     GoRoute(path: '/rate', builder: (_, __) => const ServiceRatingScreen()),
@@ -61,7 +65,6 @@ final router = GoRouter(
       path: '/help/carpentry',
       builder: (_, __) => const CarpentryHelpScreen(),
     ),
-
     ShellRoute(
       builder: (context, state, child) {
         final index = _tabs.indexWhere((t) => t == state.uri.path);
@@ -92,4 +95,3 @@ final router = GoRouter(
     ),
   ],
 );
-

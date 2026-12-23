@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'mock/mock_data.dart';
 import 'mock/mock_repositories.dart';
 import 'models/user_model.dart';
+import 'repositories/apartment_repository.dart';
 import 'repositories/booking_repository.dart';
 import 'repositories/delivery_repository.dart';
 import 'repositories/technician_repository.dart';
@@ -33,6 +34,7 @@ class AppRepositories {
     required this.technicians,
     required this.bookings,
     required this.deliveries,
+    required this.apartments,
   });
 
   final BackendMode mode;
@@ -41,6 +43,7 @@ class AppRepositories {
   final TechnicianRepository technicians;
   final BookingRepository bookings;
   final DeliveryRepository deliveries;
+  final ApartmentRepository apartments;
 
   static AppRepositories? _instance;
 
@@ -100,6 +103,7 @@ class AppRepositories {
         technicians: FirestoreTechnicianRepository(),
         bookings: FirestoreBookingRepository(),
         deliveries: FirestoreDeliveryRepository(),
+        apartments: FirestoreApartmentRepository(),
       );
     } catch (error) {
       debugPrint(
@@ -119,6 +123,7 @@ class AppRepositories {
       technicians: MockTechnicianRepository(),
       bookings: MockBookingRepository(),
       deliveries: MockDeliveryRepository(),
+      apartments: MockApartmentRepository(),
     );
   }
 
