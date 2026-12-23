@@ -90,6 +90,14 @@ class MockTechnicianRepository implements TechnicianRepository {
   }
 
   @override
+  Future<Technician?> getTechnicianByOwner(String ownerId) async {
+    for (final technician in _technicians) {
+      if (technician.ownerId == ownerId) return technician;
+    }
+    return null;
+  }
+
+  @override
   Future<Technician?> getTechnician(String technicianId) async =>
       _find(technicianId);
 
