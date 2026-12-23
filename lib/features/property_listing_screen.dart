@@ -21,7 +21,7 @@ class PropertyListingScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'ابحث عن شقتك',
+                  ' دور على شقتكك',
                   style: TextStyle(
                     fontSize: 23,
                     fontWeight: FontWeight.bold,
