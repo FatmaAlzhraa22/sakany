@@ -7,6 +7,7 @@ import '../../core/widgets/status_pill.dart';
 import '../../data/app_repositories.dart';
 import '../../data/models/delivery_request.dart';
 import 'delivery_details_screen.dart';
+import 'new_delivery_screen.dart';
 
 /// قائمة طلبات التوصيل بتاعة المستخدم الحالي.
 /// البيانات من DeliveryRepository (Firestore أو محلي).
@@ -46,6 +47,26 @@ class _DeliveryListScreenState extends State<DeliveryListScreen> {
 
     return Scaffold(
       appBar: const AppTopBar(title: 'قسم التوصيل'),
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
+        onPressed: () async {
+          final created = await Navigator.push<bool>(
+            context,
+            MaterialPageRoute(builder: (_) => const NewDeliveryScreen()),
+          );
+          if (created == true && mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('طلبك ظهر في القايمة'),
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+          }
+        },
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('طلب توصيل'),
+      ),
       body: StreamBuilder<List<DeliveryRequest>>(
         stream: _deliveries,
         builder: (context, snapshot) {
@@ -53,7 +74,9 @@ class _DeliveryListScreenState extends State<DeliveryListScreen> {
             return _placeholder(
               textTheme,
               'مقدرناش نحمّل طلبات التوصيل',
-              snapshot.error.toString(),
+              'لو دي أول مرة، قاعدة البيانات ممكن تكون محتاجة فهرس (index) '
+              'للطلب ده. افتح الـConsole وهتلاقي لينك جاهز لإنشائه.',
+              details: snapshot.error.toString(),
             );
           }
           if (!snapshot.hasData) {
@@ -134,7 +157,13 @@ class _DeliveryListScreenState extends State<DeliveryListScreen> {
     );
   }
 
-  Widget _placeholder(TextTheme textTheme, String title, String body) => Padding(
+  Widget _placeholder(
+    TextTheme textTheme,
+    String title,
+    String body, {
+    String? details,
+  }) =>
+      Padding(
         padding: const EdgeInsets.all(24),
         child: Center(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -143,6 +172,14 @@ class _DeliveryListScreenState extends State<DeliveryListScreen> {
             Text(title, style: textTheme.titleMedium),
             const SizedBox(height: 4),
             Text(body, textAlign: TextAlign.center, style: textTheme.bodySmall),
+            if (details != null) ...[
+              const SizedBox(height: 12),
+              SelectableText(
+                details,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+              ),
+            ],
           ]),
         ),
       );
