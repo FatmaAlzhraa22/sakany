@@ -42,6 +42,26 @@ class ApartmentRepository {
     return apartments;
   }
 
+  /// شقق مستخدم معيّن (إعلاناتي)، الأحدث الأول.
+  Stream<List<ApartmentModel>> watchApartmentsByOwner(String ownerId) {
+    if (ownerId.isEmpty) return Stream.value(const <ApartmentModel>[]);
+    return _apartments.where('ownerId', isEqualTo: ownerId).snapshots().map(
+          (snapshot) {
+        final apartments = snapshot.docs
+            .map((doc) => ApartmentModel.fromMap(doc.data(), doc.id))
+            .toList();
+        apartments.sort((first, second) {
+          final firstDate = first.createdAt;
+          final secondDate = second.createdAt;
+          if (firstDate == null && secondDate == null) return 0;
+          if (firstDate == null) return 1;
+          if (secondDate == null) return -1;
+          return secondDate.compareTo(firstDate);
+        });
+        return apartments;
+      });
+  }
+
   /// بيضيف شقة جديدة. لو الـid فاضي، Firestore هو اللي بيختاره.
   Future<String> addApartment(ApartmentModel apartment) async {
     final data = _dataFor(apartment, isNew: true);
