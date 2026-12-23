@@ -20,6 +20,9 @@ abstract class TechnicianRepository {
 
   Future<Technician?> getTechnician(String technicianId);
 
+  /// بروفايل الفني بتاع المستخدم المسجّل (ownerId == uid)، لو عنده بروفايل.
+  Future<Technician?> getTechnicianByOwner(String ownerId);
+
   /// الفني بيعدّل بروفايله (نبذة، خدمات، سعر، صورة، مواعيد).
   Future<void> updateProfile(Technician technician);
 
@@ -92,6 +95,17 @@ class FirestoreTechnicianRepository implements TechnicianRepository {
   Future<Technician?> getTechnician(String technicianId) async {
     final doc = await _technicians.doc(technicianId).get();
     return doc.exists ? Technician.fromFirestore(doc) : null;
+  }
+
+  @override
+  Future<Technician?> getTechnicianByOwner(String ownerId) async {
+    if (ownerId.isEmpty) return null;
+    final snapshot = await _technicians
+        .where('ownerId', isEqualTo: ownerId)
+        .limit(1)
+        .get();
+    if (snapshot.docs.isEmpty) return null;
+    return Technician.fromFirestore(snapshot.docs.first);
   }
 
   @override
