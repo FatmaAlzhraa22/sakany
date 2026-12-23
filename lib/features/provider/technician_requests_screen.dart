@@ -4,6 +4,7 @@ import '../../data/app_repositories.dart';
 import '../../data/models/request_model.dart';
 import '../../data/models/technician.dart';
 import '../../shared/help_common.dart';
+import 'create_profile_screen.dart';
 
 /// الطلبات الجاية للفني: بيلاقي بروفايله هو الأول (ownerId = uid)،
 /// وبعدها بيتابع حجوزاته في bookings ويتحرك بيها خطوة خطوة.
@@ -97,7 +98,25 @@ class _TechnicianRequestsScreenState extends State<TechnicianRequestsScreen> {
           if (technician == null) {
             return _message(
               'مفيش بروفايل فني على حسابك',
-              'الحساب ده مش مربوط ببروفايل فني، فمفيش طلبات توصلك.',
+              'اعمل بروفايلك كفني الأول، وبعدها الطلبات هتوصل هنا.',
+              action: TextButton.icon(
+                onPressed: () async {
+                  final created = await Navigator.push<bool>(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const CreateProfileScreen(),
+                    ),
+                  );
+                  if (created == true && mounted) {
+                    setState(() => _profile = _loadProfile());
+                  }
+                },
+                icon: const Icon(Icons.person_add_alt_1_rounded, color: kGreen),
+                label: const Text(
+                  'أنشئ بروفايلي',
+                  style: TextStyle(color: kGreen, fontWeight: FontWeight.bold),
+                ),
+              ),
             );
           }
           return _requests(technician);
@@ -241,7 +260,7 @@ class _TechnicianRequestsScreenState extends State<TechnicianRequestsScreen> {
     );
   }
 
-  Widget _message(String title, String body) => Padding(
+  Widget _message(String title, String body, {Widget? action}) => Padding(
         padding: const EdgeInsets.all(24),
         child: Center(
           child: Column(
@@ -256,6 +275,10 @@ class _TechnicianRequestsScreenState extends State<TechnicianRequestsScreen> {
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 13, color: Colors.black54),
               ),
+              if (action != null) ...[
+                const SizedBox(height: 8),
+                action,
+              ],
             ],
           ),
         ),
