@@ -15,16 +15,30 @@ class MessageRepository {
   }
 
   // Get messages for a chat
+  //
+  // الترتيب في Dart مش بـorderBy، عشان الرسايل القديمة اللي معندهاش
+  // createdAt تفضل ظاهرة، وكمان من غير ما نحتاج composite index
+  // (chatId + createdAt). الأقدم الأول، واللي ملهاش تاريخ في الآخر.
   Future<List<MessageModel>> getMessages(String chatId) async {
     final snapshot = await _firestore
         .collection('messages')
         .where('chatId', isEqualTo: chatId)
-        .orderBy('createdAt')
         .get();
 
-    return snapshot.docs.map((doc) {
+    final messages = snapshot.docs.map((doc) {
       return MessageModel.fromMap(doc.data(), doc.id);
     }).toList();
+
+    messages.sort((first, second) {
+      final firstDate = first.createdAt;
+      final secondDate = second.createdAt;
+      if (firstDate == null && secondDate == null) return 0;
+      if (firstDate == null) return 1;
+      if (secondDate == null) return -1;
+      return firstDate.compareTo(secondDate);
+    });
+
+    return messages;
   }
 
   // Mark a message as read
