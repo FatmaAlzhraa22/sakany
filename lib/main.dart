@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -44,8 +46,37 @@ Future<void> main() async {
   runApp(const SakaniApp());
 }
 
-class SakaniApp extends StatelessWidget {
+class SakaniApp extends StatefulWidget {
   const SakaniApp({super.key});
+
+  @override
+  State<SakaniApp> createState() => _SakaniAppState();
+}
+
+class _SakaniAppState extends State<SakaniApp> {
+  StreamSubscription<AuthState>? _session;
+
+  @override
+  void initState() {
+    super.initState();
+    // أول ما حد يسجّل دخول أو يخرج، بنعيد بناء الـrepositories على أساس
+    // المستخدم الحالي. من غير كده التطبيق بيفضل على البيانات المحلية
+    // اللي اتبنت وقت التشغيل وهو مش مسجّل، والفنيين والحجوزات مايظهروش.
+    _session = _authCubit.stream
+        .where((state) => state is AuthSignedIn || state is AuthSignedOut)
+        .listen((_) => _reloadRepositories());
+  }
+
+  @override
+  void dispose() {
+    _session?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _reloadRepositories() async {
+    await AppRepositories.refresh();
+    if (mounted) setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -61,6 +92,9 @@ class SakaniApp extends StatelessWidget {
         ),
       ],
       child: MultiBlocProvider(
+        // المفتاح بيتغير مع مصدر البيانات، فالـcubits بتتبني من جديد
+        // ببيانات المستخدم الحالي بدل ما تفضل ماسكة القديمة.
+        key: ValueKey(repositories.mode),
         providers: [
           // المصادقة الأول، لأن شاشة البداية والـrouter بيقروا منها.
           BlocProvider.value(value: _authCubit),
