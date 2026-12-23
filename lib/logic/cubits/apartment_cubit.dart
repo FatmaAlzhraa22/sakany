@@ -1,4 +1,4 @@
-
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../data/models/apartment_model.dart';
@@ -22,6 +22,7 @@ class ApartmentError extends ApartmentState {
   ApartmentError(this.message);
 }
 
+/// بيلف حوالين ApartmentRepository (collection: apartments في Firestore).
 class ApartmentCubit extends Cubit<ApartmentState> {
   final ApartmentRepository _repository;
 
@@ -32,9 +33,9 @@ class ApartmentCubit extends Cubit<ApartmentState> {
 
     try {
       final apartments = await _repository.getAllApartments();
-      emit(ApartmentsLoaded(apartments));
+      if (!isClosed) emit(ApartmentsLoaded(apartments));
     } catch (e) {
-      emit(ApartmentError(e.toString()));
+      if (!isClosed) emit(ApartmentError(apartmentMessageFor(e)));
     }
   }
 
@@ -43,7 +44,7 @@ class ApartmentCubit extends Cubit<ApartmentState> {
       await _repository.addApartment(apartment);
       await fetchApartments();
     } catch (e) {
-      emit(ApartmentError(e.toString()));
+      if (!isClosed) emit(ApartmentError(apartmentMessageFor(e)));
     }
   }
 
@@ -52,7 +53,7 @@ class ApartmentCubit extends Cubit<ApartmentState> {
       await _repository.updateApartment(apartment);
       await fetchApartments();
     } catch (e) {
-      emit(ApartmentError(e.toString()));
+      if (!isClosed) emit(ApartmentError(apartmentMessageFor(e)));
     }
   }
 
@@ -61,7 +62,24 @@ class ApartmentCubit extends Cubit<ApartmentState> {
       await _repository.deleteApartment(apartmentId);
       await fetchApartments();
     } catch (e) {
-      emit(ApartmentError(e.toString()));
+      if (!isClosed) emit(ApartmentError(apartmentMessageFor(e)));
     }
   }
+}
+
+/// بيترجم أخطاء Firestore لرسائل عربية مفهومة.
+String apartmentMessageFor(Object error) {
+  if (error is FirebaseException) {
+    switch (error.code) {
+      case 'permission-denied':
+        return 'مش مسموح نقرأ الشقق دلوقتي. '
+            'اتأكدي إن قواعد Firestore اتنشرت على المشروع.';
+      case 'unavailable':
+      case 'network-request-failed':
+        return 'مفيش اتصال بالإنترنت. اتأكدي من الشبكة وجرّبي تاني.';
+      case 'not-found':
+        return 'الشقة دي مش موجودة.';
+    }
+  }
+  return 'حصلت مشكلة في تحميل الشقق. جرّبي تاني.';
 }
