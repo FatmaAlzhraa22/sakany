@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -11,6 +12,7 @@ import '../../core/widgets/primary_button.dart';
 import '../../core/widgets/status_pill.dart';
 import '../../data/app_repositories.dart';
 import '../../data/models/request_model.dart';
+import '../../logic/cubits/request_cubit.dart';
 import '../delivery/delivery_list_screen.dart';
 import '../my_apartments_screen.dart';
 import '../provider/technician_requests_screen.dart';
@@ -63,7 +65,8 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                 icon: Icons.notifications_none_rounded,
                 badge: true,
                 onTap: () {}),
-            CircleIconButton(icon: Icons.person_outline_rounded, onTap: () {}),
+            CircleIconButton(
+                icon: Icons.person_outline_rounded, onTap: () {}),
           ],
         ),
         Expanded(
@@ -383,6 +386,44 @@ class _RequestCard extends StatelessWidget {
     ];
   }
 
+  /// إلغاء الحجز (FR-12): المستخدم بيلغي طلبه هو بس، والقواعد بتسمح
+  /// بتغيير الحالة لـcancelled من غير ما userId أو technicianId يتغيّروا.
+  Future<void> _cancel(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('تلغي الطلب؟'),
+        content: const Text(
+            'الطلب هيتلغي والفني مش هيكمّل. مش هينفع ترجّعي الطلب تاني.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('رجوع'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('إلغاء الطلب',
+                style: TextStyle(color: AppColors.error)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    final cubit = context.read<RequestCubit>();
+    final messenger = ScaffoldMessenger.of(context);
+    await cubit.deleteRequest(booking.id);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          cubit.state is RequestError
+              ? 'مقدرناش نلغي الطلب. جرّبي تاني.'
+              : 'تم إلغاء الطلب',
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
@@ -445,10 +486,27 @@ class _RequestCard extends StatelessWidget {
             label: 'عرض التفاصيل',
             icon: Icons.arrow_forward_rounded,
             iconAtEnd: true,
-            // المكتمل يفتح التقييم، والباقي يفتح المحادثة
-            onPressed: () =>
-                context.push(b.status == BookingStatus.completed ? '/rate' : '/chat'),
+            // المكتمل يفتح التقييم (وبنمرّر الحجز معاه عشان التقييم يتحفظ)،
+            // والباقي بيفتح المحادثة.
+            onPressed: () => context.push(
+              b.status == BookingStatus.completed ? '/rate' : '/chat',
+              extra: b,
+            ),
           ),
+          // الإلغاء متاح طول ما الطلب لسه قيد الانتظار.
+          if (b.status == BookingStatus.pending) ...[
+            const SizedBox(height: 6),
+            TextButton.icon(
+              onPressed: () => _cancel(context),
+              icon: const Icon(Icons.close_rounded, size: 18),
+              label: const Text('إلغاء الطلب'),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.error,
+                textStyle: const TextStyle(
+                    fontSize: 13, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
         ],
       ),
     );
