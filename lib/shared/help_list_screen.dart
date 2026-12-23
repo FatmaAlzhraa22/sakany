@@ -193,7 +193,9 @@ class _HelpListScreenState extends State<HelpListScreen> {
             if (snapshot.hasError) {
               return _message(
                 'مقدرناش نحمّل الفنيين',
-                snapshot.error.toString(),
+                'لو دي أول مرة، قاعدة البيانات ممكن تكون محتاجة فهرس (index) '
+                'للطلب ده. افتح الـConsole وهتلاقي لينك جاهز لإنشائه.',
+                details: snapshot.error.toString(),
               );
             }
             if (!snapshot.hasData) {
@@ -222,7 +224,7 @@ class _HelpListScreenState extends State<HelpListScreen> {
     );
   }
 
-  Widget _message(String title, String body) => Padding(
+  Widget _message(String title, String body, {String? details}) => Padding(
         padding: const EdgeInsets.all(24),
         child: Center(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -231,6 +233,14 @@ class _HelpListScreenState extends State<HelpListScreen> {
             Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 4),
             Text(body, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: Colors.black54)),
+            if (details != null) ...[
+              const SizedBox(height: 12),
+              SelectableText(
+                details,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 11, color: Colors.black45),
+              ),
+            ],
           ]),
         ),
       );
